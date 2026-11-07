@@ -93,10 +93,45 @@ Prédictions avant test : j'avais prévu les codes attendus (404, 201, 200, 422,
 - **Écarts avec l'énoncé acceptés** : `extra="forbid"` sur `ItemUpdate`, `null` refusé sur le PATCH, `q` cherché dans le titre seulement.
 - **Piège du PUT** : un champ omis est remis à sa valeur par défaut (`description` à null, `disponible` à true). C'est normal pour un remplacement complet, alors que le PATCH ne change que ce qui est envoyé. Je l'ai vu en vrai avec le test.
 - **Mutation en place** : le PATCH modifie directement le dictionnaire de `FAKE_DB`. Ça marchera autrement avec une vraie base (séance 3).
-- **Vérification de /docs** : [à compléter : routes regroupées sous le tag items, /health sous monitoring].
+- **Vérification de /docs** : les routes d'items sont regroupées sous le tag items, /health sous monitoring, comme attendu après l'étape 5. Les routes de reservations (étape 6) forment un troisième groupe.
 
 ### Décisions pendant la session
 J'ai refusé (No) la commande par laquelle Claude Code voulait écrire lui-même une section dans `REVIEW.md` avec des champs vides : j'avais déjà rédigé ma version. Je suis resté en validation manuelle des modifications, sans auto mode, et j'ai relu chaque diff avant d'accepter, notamment `main.py` pour vérifier qu'il ne restait aucune route en double.
 
 ### Commits
 Faits à la main : « Étape 4 : CRUD complet sur FAKE_DB (PUT, PATCH, DELETE, 404) » et « Étape 5 : routes déplacées dans routers/items.py ».
+
+## Étape 6 : ressource reservations (générée par l'agent)
+**Outil :** Claude Code (mode Plan)
+
+### Spécification
+`SPEC-reservations.md`, écrite par moi avant la génération et commitée seule (« SPEC : ressource reservations »). J'ai repris le modèle de l'énoncé et ajouté une section « Décisions et hors périmètre ». J'ai aussi retiré de ma première version trois contraintes (routes littérales avant paramétrées, `def` synchrone, aucune dépendance), qui sont des points de contrôle de la review : les écrire dans la SPEC revenait à souffler les réponses à l'agent.
+
+### Prompt
+> Lis SPEC-reservations.md à la racine du projet, et app/routers/items.py pour calquer le style. Propose-moi un plan pour créer app/schemas/reservation.py et app/routers/reservations.py selon cette spec, et pour inclure le routeur dans app/main.py. Ne modifie aucun fichier pour l'instant. Ne fais ni git commit ni git push.
+
+### Plan proposé par l'agent
+Schéma `ReservationCreate` avec `model_validator(mode="after")` pour les dates, `ReservationRead` avec `Literal["active", "annulee"]`. Routeur avec stockage et helper `_get_or_404` propres, 4 routes. Le plan signalait lui-même deux choix : pas de `skip`, et `item_id` en query avec `ge=1`. Accepté, avec l'instruction de garder ces deux choix.
+
+### Tableau de review
+| Point de contrôle | OK / KO | Ce que j'ai corrigé |
+|---|---|---|
+| Les codes de statut correspondent à la spec (201, 404, 409) | OK | Rien. Vérifié avec curl : 201, 404 et 409 |
+| response_model présent sur les 4 routes | OK | Rien. Relu dans le fichier |
+| La validation date_fin > date_debut est dans le schéma Pydantic | OK | Rien. `model_validator`, 422 vérifié avec curl |
+| Le router n'accède pas au stockage de items | OK | Rien. Il n'importe que le schéma de réservation |
+| Pas d'async def sans await | OK | Rien. Toutes les fonctions sont en `def` |
+| Aucune dépendance ajoutée dans requirements.txt | OK | Rien. `git diff requirements.txt` est vide |
+| Les routes littérales sont déclarées avant les routes paramétrées | OK | Rien. Aucun conflit : chemins ou méthodes différents |
+| Réponse cohérente pour POST /reservations/999/annuler | OK | Rien. 404 « Réservation 999 introuvable », et non le 404 générique de FastAPI |
+
+### Retour d'expérience honnête
+Je n'ai trouvé aucune erreur de l'agent sur cette étape. Ce résultat s'explique : ma SPEC précisait « validation dans Pydantic, pas de `if` dans le router », ce qui a évité le piège classique du `HTTPException(400)`. Mon contrôle a porté sur le code ligne par ligne, puis sur 7 requêtes curl, pas sur le seul résultat.
+
+Trois points relevés :
+- Le 409 de l'annulation est un `if` + `HTTPException` dans le router. Je le considère comme une règle d'état (déjà annulée) et non une validation d'entrée, donc compatible avec la SPEC, mais c'est une zone grise.
+- `extra="forbid"` sur `ReservationCreate` et `ge=1` sur le paramètre `item_id` de la liste : choix de l'agent, non demandés par la SPEC. Un `item_id=0` donne un 422 au lieu d'une liste vide.
+- `item_id` n'est pas vérifié, donc une réservation sur un item inexistant est acceptée. C'est la conséquence de l'interdiction d'accéder à `FAKE_DB` de items, et une limite à traiter avec la base de données (séance 3).
+
+### Commits
+SPEC : « SPEC : ressource reservations ». Code : « Étape 6 : ressource reservations (schéma, router, inclusion) ».
