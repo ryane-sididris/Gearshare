@@ -59,3 +59,44 @@ Pas d'erreur de l'agent sur cette étape, le code est conforme au plan. Trois re
 
 ### Commit
 Fait à la main : « Étape 3 : POST /items avec schéma Pydantic ».
+
+## Étapes 4 et 5 : CRUD complet et découpage en routers
+**Outil :** Claude Code (mode Plan)
+
+### Prompt
+> TP 1, étapes 4 et 5. Lis l'énoncé dans seances/seance-1-api du dépôt du cours. Propose-moi un seul plan : (4) CRUD complet sur FAKE_DB avec GET /items et GET /items/{id} branchés dessus, PUT, PATCH avec exclude_unset, DELETE en 204, et 404 si l'item n'existe pas ; (5) déplacement des routes dans app/routers/items.py avec main.py allégé. Ne modifie aucun fichier pour l'instant. Ne fais ni git commit ni git push.
+
+### Plan proposé par l'agent
+- Étape 4 : schéma `ItemUpdate` (champs optionnels), helper `_get_or_404`, `GET /items` filtré (`q` sur le titre, `disponible`) puis découpé avec `skip` et `limit`, `GET /items/{id}`, `PUT` (remplacement complet via `ItemCreate`), `PATCH` (`exclude_unset=True`), `DELETE` en 204.
+- Étape 5 : `APIRouter(prefix="/items", tags=["items"])` dans `app/routers/items.py`, `main.py` réduit à `FastAPI(...)`, `include_router` et `/health`.
+- Accepté avec les deux choix par défaut proposés par l'agent (`q` sur le titre seul, `null` refusé sur le PATCH sauf pour `description`).
+
+### Fichiers modifiés
+`app/schemas/item.py`, `app/routers/items.py` (nouveau), `app/main.py`.
+
+### Résultats des tests (curl)
+| Requête | Résultat réel |
+|---|---|
+| GET /items/99 | 404, « Item 99 introuvable » |
+| POST (disponible: false, description: "Bosch") | 201, id = 1 |
+| PATCH {"titre":"Nouveau"} | 200, description et disponible inchangés |
+| PATCH {"titre":null} | 422, « ne peut pas être null » |
+| PUT {"titre":"Remplace","tarif_jour":7} | 200, description = null et disponible = true |
+| GET /items | 200, liste avec l'item 1 |
+| DELETE /items/1 | 204, sans corps |
+| DELETE /items/1 (2e fois) | 404 |
+
+Prédictions avant test : j'avais prévu les codes attendus (404, 201, 200, 422, 200, 200, 204, 404) et les 8 résultats se sont vérifiés. Le tableau d'attendus m'a été proposé avant le test (par un assistant hors Claude Code), donc je l'ai suivi plutôt que de le déduire seul pour le comportement du PUT.
+
+### Mon avis / erreurs trouvées
+- **Trouvaille de l'agent** : il a repéré qu'un `PATCH {"titre": null}` passerait la validation (type `str | None`) et casserait ensuite `ItemRead`. Il a proposé un validateur qui refuse `null`, sauf pour `description`. Je l'ai accepté et le test confirme le 422.
+- **Écarts avec l'énoncé acceptés** : `extra="forbid"` sur `ItemUpdate`, `null` refusé sur le PATCH, `q` cherché dans le titre seulement.
+- **Piège du PUT** : un champ omis est remis à sa valeur par défaut (`description` à null, `disponible` à true). C'est normal pour un remplacement complet, alors que le PATCH ne change que ce qui est envoyé. Je l'ai vu en vrai avec le test.
+- **Mutation en place** : le PATCH modifie directement le dictionnaire de `FAKE_DB`. Ça marchera autrement avec une vraie base (séance 3).
+- **Vérification de /docs** : [à compléter : routes regroupées sous le tag items, /health sous monitoring].
+
+### Décisions pendant la session
+J'ai refusé (No) la commande par laquelle Claude Code voulait écrire lui-même une section dans `REVIEW.md` avec des champs vides : j'avais déjà rédigé ma version. Je suis resté en validation manuelle des modifications, sans auto mode, et j'ai relu chaque diff avant d'accepter, notamment `main.py` pour vérifier qu'il ne restait aucune route en double.
+
+### Commits
+Faits à la main : « Étape 4 : CRUD complet sur FAKE_DB (PUT, PATCH, DELETE, 404) » et « Étape 5 : routes déplacées dans routers/items.py ».
