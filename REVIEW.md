@@ -1,5 +1,8 @@
 # REVIEW — Séance 1
 
+## Étapes 0 et 1 : projet de départ et GET /items/{item_id}
+Réalisées avec Claude Code en mode normal (copie du projet de départ, route `GET /items/{item_id}` avec `Path(ge=1)`). Je n'ai pas gardé les prompts de ces deux étapes : la traçabilité détaillée commence à l'étape 2.
+
 ## Étape 2 : GET /items (query parameters)
 **Outil :** Claude Code (mode Plan)
 
@@ -135,3 +138,50 @@ Trois points relevés :
 
 ### Commits
 SPEC : « SPEC : ressource reservations ». Code : « Étape 6 : ressource reservations (schéma, router, inclusion) ».
+
+# REVIEW — Séance 2
+
+## Tests de l'API (pytest, TestClient)
+**Outil :** Claude Code (mode Plan, avancé par lots de tests)
+
+### Prompt
+> TP 2 : tester l'API de la séance 1. Lis seances/seance-2-tests/tp/README.md et le cours de la séance 2 [...]. Dis-moi d'abord si le README du TP se termine après les « Objectifs du TP » [...]. Puis propose-moi un plan de tests pour mon API (items et reservations), sans modifier aucun fichier.
+
+Le README du TP publié par le prof s'arrête après les objectifs, sans étapes. Le plan vient donc du cours et du `projet-demo` : l'agent me l'a dit en premier. J'ai validé le plan et fait avancer l'agent par lots : préparation, tests des items, tests des reservations, tests des schémas, avec un commit à moi après chaque lot.
+
+### Lots et résultats
+| Lot | Contenu | Tests |
+|---|---|---|
+| 1 | pytest dans le conteneur, fixtures, test de santé | 1 |
+| 2 | items (CRUD, pagination, cas d'erreur) | 40 |
+| 3 | reservations (création, liste, annulation 404/409) | 31 |
+| 4 | schémas Pydantic, sans HTTP | 7 |
+
+Total : 79 tests, tous verts. Couverture : 100 % (128 instructions, aucune manquante) avec `pytest --cov=app --cov-report=term-missing`. C'est au-dessus de l'objectif de 70 à 80 % du cours. Ce chiffre dit seulement que chaque ligne est exécutée : ce sont les mutations ci-dessous qui montrent que les tests détectent vraiment une règle cassée.
+
+### Erreurs de l'agent trouvées à la relecture
+- **`.clear` sans parenthèses** dans `reset_all` (`conftest.py`) : la fixture de remise à zéro n'aurait rien vidé et les tests auraient dépendu de leur ordre. J'ai refusé l'écriture, il l'a corrigée.
+- **Assertions trop larges** : `"date_fin" in str(response.json()["detail"])` et les `match="date_fin"` ou `match="couleur"` passent même si l'erreur est autre, car Pydantic recopie le corps reçu dans le message. J'ai demandé de vérifier le type d'erreur et un fragment du message.
+- **Test valide trop faible** : il vérifiait seulement `date_fin > date_debut`. J'ai demandé de vérifier les trois valeurs.
+
+Ces défauts ont été repérés avec l'aide d'un assistant (Claude, hors Claude Code) pendant la relecture, pas seul.
+
+### Mutations
+| # | Mutation | Suite rouge ? | Test qui a échoué |
+|---|---|---|---|
+| 1 | 409 désactivé (`if False`) | oui | le test du 409 (`test_annuler_une_reservation_deja_annulee_renvoie_409`) |
+| 2 | `exclude_unset` retiré | oui | les deux tests du PATCH (un champ modifié, description à null) |
+| 3 | `<=` devenu `<` | oui | les deux tests de dates égales (HTTP et schéma) |
+| 4 | `extra="forbid"` retiré | oui | cas `couleur` en HTTP et test de schéma |
+| 5 | 404 du DELETE retiré | oui | DELETE d'un item absent et DELETE répété (`KeyError`, une 500 en réel) |
+
+Chaque mutation a été annulée par `git restore`, la suite redevenue verte à 79.
+
+### Décisions
+- **Compteurs d'id** : `_next_id` global remplacé par `max(FAKE_DB, default=0) + 1`, comme le demande le cours. Si l'on supprime le dernier item, le suivant réutilise son id : avant, les ids ne revenaient jamais. Accepté.
+- **Dépendances ajoutées** : `pytest`, `pytest-cov` et `httpx`, justifiées par le TP (le démo les contient). Ça nuance le point « aucune dépendance » de la séance 1.
+- **`COPY tests` et montage `./tests`** : le `COPY` fige les tests dans l'image, le montage les recharge à chaque sauvegarde. Même principe que `./app`, à distinguer en séance 7.
+- **Limite connue conservée** : un test fige que réserver un `item_id` inexistant est accepté (201), conformément à ma SPEC.
+
+### Commits
+Un commit par lot, faits à la main.
