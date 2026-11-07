@@ -73,7 +73,9 @@ def test_creer_reservation_avec_dates_incoherentes_renvoie_422(
     )
 
     assert response.status_code == 422
-    assert "date_fin" in str(response.json()["detail"])
+    premiere_erreur = response.json()["detail"][0]
+    assert premiere_erreur["type"] == "value_error"
+    assert "postérieure" in premiere_erreur["msg"]
 
 
 @pytest.mark.parametrize(
