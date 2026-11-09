@@ -44,3 +44,40 @@ Je préfère la désactivation à `ON DELETE SET NULL` pour une raison simple. `
 Cette colonne `actif` n'existe pas encore dans le schéma actuel (`01-schema.sql`) : elle serait à ajouter si le projet retient cette option.
 
 Base remise à zéro ensuite (`down -v && up -d`), clé `borrower_id` sans `ON DELETE` vérifiée avec `\d reservations`.
+
+## Étape 3 : les 8 requêtes
+Les 8 requêtes sont dans `sql/requetes.sql`, avec ma prédiction puis le résultat réel pour chacune. Les huit résultats sont identiques à mes prédictions.
+
+Deux pièges du cours, anticipés avant l'exécution :
+- **Requête 2** : `ILIKE '%velo%'` renvoie 0 ligne. `ILIKE` ignore la casse mais pas les accents, donc « Vélo de ville » n'est pas trouvé. Il faudrait `'%vélo%'` ou l'extension `unaccent`.
+- **Requête 4** : la Perceuse apparaît avec 0 réservation grâce au `LEFT JOIN` et à `COUNT(r.id)`. Avec `COUNT(*)`, elle aurait 1 (la ligne `NULL` du `LEFT JOIN` serait comptée).
+
+Remarque : dans la requête 5, le `HAVING COUNT(i.id) >= 1` est redondant, car le `JOIN` interne exclut déjà Chloé, qui n'a aucun item. Il serait nécessaire avec un `LEFT JOIN`.
+
+Incident : le fichier `requetes.sql` a été tronqué à la requête 7 lors d'un copier-coller (`syntax error at end of input`). Je l'ai détecté à l'exécution et complété, puis relancé : 8 résultats sans erreur.
+
+## Étape 4 : transactions
+
+### Isolation (deux sessions `psql`, A et B)
+| Cas | A | B |
+|---|---|---|
+| A a modifié le tarif à 99.00, sans valider | voit 99.00 | voit 8.50 |
+| Après `ROLLBACK` | voit 8.50 | voit 8.50 |
+| A a modifié le tarif à 99.00, sans valider (2e essai) | voit 99.00 | voit 8.50 |
+| Après `COMMIT` | voit 99.00 | voit 99.00 |
+
+Ma prédiction était exacte : PostgreSQL ne montre jamais à B une modification non validée (niveau d'isolation par défaut, `READ COMMITTED`). Si B essayait de modifier la même ligne pendant que A n'a pas validé, B resterait bloqué jusqu'au `COMMIT` ou au `ROLLBACK`.
+
+### Atomicité
+Dans une seule transaction : une réservation valide du Vélo de ville par Chloé, le passage du vélo à `disponible = FALSE`, puis une réservation avec un emprunteur inexistant (999), puis une validation.
+
+Résultat :
+- le 3e instruction échoue : `violates foreign key constraint "reservations_borrower_id_fkey"`, `Key (borrower_id)=(999) is not present in table "users"` ;
+- la commande suivante (`SELECT`) est refusée : `current transaction is aborted, commands ignored until end of transaction block` ;
+- le `COMMIT` répond `ROLLBACK` ;
+- après : toujours 3 réservations et le vélo est toujours `disponible = t`. La réservation de novembre et le changement de disponibilité ont été annulés avec l'erreur.
+
+Une séquence n'est pas transactionnelle : le premier `INSERT` a consommé un numéro d'`id`, donc la prochaine réservation sautera une valeur.
+
+### Pour la séance 4
+SQLAlchemy se comportera de la même façon : après une erreur dans une transaction, il faut faire un `rollback()` explicite avant toute autre requête sur la même session, sinon on obtient ce même message. C'est à gérer dans le code.
