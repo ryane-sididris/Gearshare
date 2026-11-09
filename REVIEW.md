@@ -1,7 +1,7 @@
 # REVIEW — Séance 1
 
 ## Étapes 0 et 1 : projet de départ et GET /items/{item_id}
-Réalisées avec Claude Code en mode normal (copie du projet de départ, route `GET /items/{item_id}` avec `Path(ge=1)`). Je n'ai pas gardé les prompts de ces deux étapes : la traçabilité détaillée commence à l'étape 2.
+Réalisées avec Claude Code en mode Plan (copie du projet de départ, route `GET /items/{item_id}` avec `Path(ge=1)`). Je n'ai pas gardé les prompts de ces deux étapes : la traçabilité détaillée commence à l'étape 2.
 
 ## Étape 2 : GET /items (query parameters)
 **Outil :** Claude Code (mode Plan)
@@ -139,6 +139,9 @@ Trois points relevés :
 ### Commits
 SPEC : « SPEC : ressource reservations ». Code : « Étape 6 : ressource reservations (schéma, router, inclusion) ».
 
+### Pull request
+PR #1, « TP 1 : API FastAPI items et reservations », fusionnée avec un commit de fusion (pas de squash) pour garder l'historique des commits.
+
 # REVIEW — Séance 2
 
 ## Tests de l'API (pytest, TestClient)
@@ -185,3 +188,18 @@ Chaque mutation a été annulée par `git restore`, la suite redevenue verte à 
 
 ### Commits
 Un commit par lot, faits à la main.
+
+### Pull request
+PR #2, « TP 2 : tests pytest de l'API (items et reservations) », fusionnée avec un commit de fusion (pas de squash), avec les 7 commits conservés.
+
+# REVIEW — Séance 3 (en cours)
+
+La review du schéma est dans `tp-db/REVIEW-schema.md` : schéma, contraintes testées, expérience de la cascade et décision sur la suppression d'un compte. Avancement : étapes 0 à 2 faites.
+
+Le SQL de ce TP est écrit par moi, comme le TP le demande (`01-schema.sql`, `02-seed.sql`, les insertions de test, les `ALTER TABLE` de la cascade). Je me suis servi d'un assistant (Claude, hors Claude Code) pour relire mon DDL et mon seed et pour comprendre les messages d'erreur de PostgreSQL, pas pour écrire le SQL.
+
+### Erreur de manipulation relevée
+J'ai lancé `docker compose down -v && up -d` depuis la racine du dépôt au lieu de `tp-db/`. La commande a visé le `docker-compose.yml` de l'API : elle a supprimé et recréé le conteneur `gearshare-api-1`, sans perte de données (l'API stocke tout en mémoire, sans volume). La base PostgreSQL n'a pas été touchée. J'ai repris la commande dans `tp-db/` et je vérifie désormais avec `pwd` avant tout `down -v`, parce que `ls` ne suffit pas : il y a un `docker-compose.yml` dans les deux dossiers.
+
+### Commits
+Un commit par étape, faits à la main.
