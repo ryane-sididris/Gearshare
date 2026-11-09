@@ -192,14 +192,19 @@ Un commit par lot, faits à la main.
 ### Pull request
 PR #2, « TP 2 : tests pytest de l'API (items et reservations) », fusionnée avec un commit de fusion (pas de squash), avec les 7 commits conservés.
 
-# REVIEW — Séance 3 (en cours)
+# REVIEW — Séance 3
 
-La review du schéma est dans `tp-db/REVIEW-schema.md` : schéma, contraintes testées, expérience de la cascade et décision sur la suppression d'un compte. Avancement : étapes 0 à 2 faites.
+La review du schéma est dans `tp-db/REVIEW-schema.md` : schéma, contraintes testées, expérience de la cascade, transactions, mesures d'index et schéma v2. Les mesures sont dans `tp-db/MESURES.md`. Avancement : TP terminé (étapes 0 à 6).
 
-Le SQL de ce TP est écrit par moi, comme le TP le demande (`01-schema.sql`, `02-seed.sql`, les insertions de test, les `ALTER TABLE` de la cascade). Je me suis servi d'un assistant (Claude, hors Claude Code) pour relire mon DDL et mon seed et pour comprendre les messages d'erreur de PostgreSQL, pas pour écrire le SQL.
+Le SQL de ce TP est écrit par moi, comme le TP le demande (`01-schema.sql`, `02-seed.sql`, les requêtes, les insertions de test, les `ALTER TABLE` de la cascade, `03-schema-v2.sql`, `tests-contraintes.sql`). Je me suis servi d'un assistant (Claude, hors Claude Code) pour relire mon DDL et mon seed et pour comprendre les messages d'erreur de PostgreSQL, pas pour écrire le SQL.
 
-### Erreur de manipulation relevée
-J'ai lancé `docker compose down -v && up -d` depuis la racine du dépôt au lieu de `tp-db/`. La commande a visé le `docker-compose.yml` de l'API : elle a supprimé et recréé le conteneur `gearshare-api-1`, sans perte de données (l'API stocke tout en mémoire, sans volume). La base PostgreSQL n'a pas été touchée. J'ai repris la commande dans `tp-db/` et je vérifie désormais avec `pwd` avant tout `down -v`, parce que `ls` ne suffit pas : il y a un `docker-compose.yml` dans les deux dossiers.
+### Erreurs de manipulation relevées
+- J'ai lancé `docker compose down -v && up -d` depuis la racine du dépôt au lieu de `tp-db/`. La commande a visé le `docker-compose.yml` de l'API : elle a supprimé et recréé le conteneur `gearshare-api-1`, sans perte de données (l'API stocke tout en mémoire, sans volume). La base PostgreSQL n'a pas été touchée. Je vérifie désormais avec `pwd` avant tout `down -v`, parce que `ls` ne suffit pas : il y a un `docker-compose.yml` dans les deux dossiers.
+- J'ai collé du SQL dans le terminal zsh au lieu de `psql` : rien n'a été exécuté, les erreurs venaient de zsh (`command not found`, `parse error`).
+- Le fichier `requetes.sql` a été tronqué lors d'un copier-coller (`syntax error at end of input`) ; je l'ai détecté à l'exécution.
 
 ### Commits
 Un commit par étape, faits à la main.
+
+### Pull request
+PR #3, « TP 3 : PostgreSQL (schéma, requêtes, transactions, index, schéma v2) », fusionnée avec un commit de fusion.
