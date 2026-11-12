@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item.titre }} — GearShare{% endblock %}
+
+{% block content %}
+<h1>{{ item.titre }}</h1>
+
+<p>{{ item.description if item.description else "Aucune description." }}</p>
+
+<ul>
+  <li>Tarif : {{ item.tarif_jour }} € / jour</li>
+  <li>Statut : {{ "Disponible" if item.disponible else "Indisponible" }}</li>
+</ul>
+
+<p><a href="/items">← Retour à la liste</a></p>
+{% endblock %}
