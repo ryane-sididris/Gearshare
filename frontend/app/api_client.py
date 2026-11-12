@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from typing import Any
 
 import httpx
@@ -28,8 +29,10 @@ class ApiError(Exception):
                 if not isinstance(erreur, dict) or "msg" not in erreur:
                     continue
                 loc = erreur.get("loc") or []
-                champ = str(loc[-1]) if loc else None
-                messages.append(f"{champ} : {erreur['msg']}" if champ else str(erreur["msg"]))
+                # loc == ["body"] : erreur du modèle entier (pas d'un champ), rien à préfixer.
+                champ = str(loc[-1]) if loc and loc[-1] != "body" else None
+                msg = str(erreur["msg"]).removeprefix("Value error, ")
+                messages.append(f"{champ} : {msg}" if champ else msg)
             if messages:
                 return messages
         return [MESSAGE_PAR_DEFAUT]
@@ -79,6 +82,29 @@ class ApiClient:
                 "disponible": disponible,
             },
         )
+
+    def list_reservations(self, item_id: int, limit: int = 100) -> list[dict[str, Any]]:
+        # limit=100 : maximum accepté par le backend (20 par défaut tronquerait la liste).
+        return self._send(
+            "GET", "/reservations", params={"item_id": item_id, "limit": limit}
+        )
+
+    def create_reservation(
+        self, item_id: int, date_debut: date, date_fin: date
+    ) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            "/reservations",
+            json={
+                "item_id": item_id,
+                "date_debut": date_debut.isoformat(),
+                "date_fin": date_fin.isoformat(),
+            },
+        )
+
+    def annuler_reservation(self, reservation_id: int) -> dict[str, Any]:
+        # Le backend expose POST /reservations/{id}/annuler (pas de PATCH).
+        return self._send("POST", f"/reservations/{reservation_id}/annuler")
 
 
 api_client = ApiClient(base_url=os.environ["API_BASE_URL"])
