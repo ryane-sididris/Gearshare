@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item.titre }} — GearShare{% endblock %}
+
+{% block content %}
+<h1>{{ item.titre }}</h1>
+
+{% if message_ok %}
+  <p class="alerte alerte-succes">{{ message_ok }}</p>
+{% endif %}
+
+{% if erreurs %}
+  <ul class="alerte alerte-erreur">
+    {% for erreur in erreurs %}
+      <li>{{ erreur }}</li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+<p>{{ item.description if item.description else "Aucune description." }}</p>
+
+<ul>
+  <li>Tarif : {{ item.tarif_jour }} € / jour</li>
+  <li>Statut : {{ "Disponible" if item.disponible else "Indisponible" }}</li>
+</ul>
+
+<h2>Réservations</h2>
+
+{% if reservations %}
+  <table>
+    <thead>
+      <tr><th>Du</th><th>Au</th><th>Statut</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for r in reservations %}
+        <tr>
+          <td>{{ r.date_debut }}</td>
+          <td>{{ r.date_fin }}</td>
+          <td>{{ "Active" if r.statut == "active" else "Annulée" }}</td>
+          <td>
+            {% if r.statut == "active" %}
+              <form method="post" action="/reservations/{{ r.id }}">
+                <input type="hidden" name="item_id" value="{{ item.id }}">
+                <button type="submit">Annuler</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>Aucune réservation.</p>
+{% endif %}
+
+<h2>Réserver</h2>
+
+<form method="post" action="/items/{{ item.id }}/reservations">
+  <label for="date_debut">Du</label>
+  <input type="date" id="date_debut" name="date_debut"
+         value="{{ saisie.date_debut if saisie else '' }}" required>
+
+  <label for="date_fin">Au</label>
+  <input type="date" id="date_fin" name="date_fin"
+         value="{{ saisie.date_fin if saisie else '' }}" required>
+
+  <button type="submit">Réserver</button>
+</form>
+
+<p><a href="/items">← Retour à la liste</a></p>
+{% endblock %}

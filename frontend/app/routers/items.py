@@ -1,0 +1,66 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+
+from app.api_client import ApiError, api_client
+from app.pages import render_item_detail
+from app.templating import templates
+
+router = APIRouter()
+
+
+@router.get("/items", response_class=HTMLResponse)
+def list_items_page(request: Request) -> HTMLResponse:
+    items = api_client.list_items()
+    return templates.TemplateResponse(request, "items/list.html", {"items": items})
+
+
+# /items/new doit être déclarée AVANT /items/{item_id} : sinon FastAPI
+# essaie de lire "new" comme un item_id entier et répond 422.
+@router.get("/items/new", response_class=HTMLResponse)
+def new_item_page(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(request, "items/form.html", {})
+
+
+@router.post("/items")
+def create_item_page(
+    request: Request,
+    titre: Annotated[str, Form()],
+    tarif_jour: Annotated[float, Form()],
+    description: Annotated[str, Form()] = "",
+    # Une case non cochée n'envoie rien : sans défaut, FastAPI exigerait le champ.
+    disponible: Annotated[bool, Form()] = False,
+) -> Response:
+    try:
+        item = api_client.create_item(
+            titre=titre,
+            description=description or None,  # champ vide = pas de description
+            tarif_jour=tarif_jour,
+            disponible=disponible,
+        )
+    except ApiError as exc:
+        if exc.status_code != 422:
+            raise  # 404, 503... : le gestionnaire global s'en charge
+        return templates.TemplateResponse(
+            request,
+            "items/form.html",
+            {
+                "erreurs": exc.messages(),
+                "saisie": {
+                    "titre": titre,
+                    "description": description,
+                    "tarif_jour": tarif_jour,
+                    "disponible": disponible,
+                },
+            },
+            status_code=422,
+        )
+    return RedirectResponse(f"/items/{item['id']}", status_code=303)
+
+
+@router.get("/items/{item_id}", response_class=HTMLResponse)
+def item_detail_page(
+    request: Request, item_id: int, ok: str | None = None
+) -> HTMLResponse:
+    return render_item_detail(request, item_id, ok=ok)
