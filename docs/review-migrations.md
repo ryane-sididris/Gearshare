@@ -175,3 +175,29 @@ J'ai refait le parcours du TP 1 (liste, détail, création d'un item) avec le ba
 - **`owner_id=1` est écrit en dur** : dans un clone propre, la base est vierge et il n'y a pas d'utilisateur 1. Une création depuis le frontend donnerait la 500 de l'étape 4 (clé étrangère). Je n'ai pas ajouté de script de démonstration, c'est un « pour aller plus loin » du TP.
 - **Les réservations sont toujours en mémoire** dans le backend (étape 7) : un `docker compose restart` les efface, alors que les items survivent.
 - Vérifié par Claude Code avec `curl` (création valide, redirection, base, restart, affichage, erreur), puis refait par moi dans Chrome : liste, détail, création, F5 sans doublon, `docker compose restart` (les items survivent), erreur du backend avec la saisie conservée. Les deux items d'origine sont toujours là après nettoyage de mon item de test.
+
+
+## La verticale reservations et le frontend (étape 7)
+
+### Ce que j'ai décidé
+- **Deux réservations jointives ne sont pas en conflit** (l'une finit le jour où l'autre commence) : la date de fin est exclue, comme dans mon schéma de la séance 3. La requête utilise donc des comparaisons strictes : `date_debut < fin` et `date_fin > debut`.
+- **J'ai suivi l'énoncé pour l'annulation** : `PATCH /reservations/{id}` avec `{"statut": "annulee"}` remplace ma route `POST /reservations/{id}/annuler`. Ça supprime l'écart que j'avais noté au TP 1.
+- Le tableau des sept cas de chevauchement est rempli par moi, mais la condition (deux comparaisons) m'a été donnée par l'assistant quand je lui ai demandé de simplifier. Je l'ai vérifiée sur mes sept cas, puis sur la base (voir `docs/cas-tests-chevauchement.md`).
+
+### Ce que j'ai dû modifier dans `frontend/` et pourquoi
+
+| Modification | Changement de contrat qui l'a provoquée |
+|---|---|
+| `create_reservation` reçoit un `borrower_id` et l'envoie ; la route passe `borrower_id=1` avec un `# TODO séance 5` (`api_client.py`, `routers/reservations.py`) | `POST /reservations` exige maintenant un `borrower_id` (clé étrangère `NOT NULL`). Sans lui : 422 « borrower_id : Field required » |
+| La route de réservation gère le 409 en plus du 422 (`routers/reservations.py`) | `POST /reservations` peut renvoyer 409 (créneau déjà pris, item indisponible), ce qu'il ne faisait jamais avant. Sans cette gestion, le frontend aurait affiché une page d'erreur au lieu du message |
+| `annuler_reservation` appelle `PATCH /reservations/{id}` avec `{"statut": "annulee"}` (`api_client.py`) | `POST /reservations/{id}/annuler` n'existe plus. Avant la correction, l'annulation répondait « introuvable » (404) |
+| Le statut s'affiche Active, Annulée ou Terminée (`templates/items/detail.html`) | `ReservationRead` accepte maintenant `terminee`, que mon ancien template aurait affiché « Annulée » |
+
+Dans Chrome, j'ai vu le message « Ce créneau est déjà réservé pour cet item » s'afficher sur la page de l'item (pas de page d'erreur), avec les dates conservées dans le formulaire. Le reste des vérifications (annulation, annulation répétée, item indisponible, statut « Terminée ») a été fait par Claude Code avec `curl` et une réservation de test, pas par moi dans le navigateur.
+
+### Limites que je connais
+- **`borrower_id=1` est écrit en dur** dans le frontend, comme `owner_id=1` : dans un clone propre, la base est vierge et il n'y a pas d'utilisateur 1, donc une réservation depuis le frontend donnerait une 500 (clé étrangère).
+- **Un `borrower_id` inexistant donne une 500** (`ForeignKeyViolation` sur `reservations_borrower_id_fkey`, base inchangée). Même défaut que `owner_id` : c'est le service qui devrait vérifier.
+- **La base ne garantit plus l'absence de chevauchement** : la contrainte `EXCLUDE` de mon schéma de la séance 3 n'est pas dans mes modèles ni dans ma migration. Seul le service protège, avec le risque de course décrit dans `docs/review-couches.md`.
+- **Le gestionnaire d'exceptions cherche le type exact** (`type(exc)`) : pas de sous-classe pour l'instant, donc pas de problème avec les réservations.
+- **Mes 79 tests de la séance 2 ne sont toujours pas rebranchés** (7 passed, 72 errors après l'étape 4).
