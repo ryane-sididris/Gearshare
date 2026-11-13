@@ -1,5 +1,5 @@
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.item import Item
 
@@ -21,7 +21,7 @@ class ItemRepository:
         q: str | None = None,
         disponible: bool | None = None,
     ) -> list[Item]:
-        stmt = select(Item)
+        stmt = select(Item).options(selectinload(Item.owner))
         if q:
             stmt = stmt.where(Item.titre.icontains(q, autoescape=True))
         if disponible is not None:
