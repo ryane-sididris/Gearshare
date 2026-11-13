@@ -95,3 +95,57 @@ Mes trois réponses étaient justes. Une nuance sur la troisième : avec la migr
 ### Qui a fait quoi
 
 L'agent (Claude Code) s'est arrêté avant d'appliquer, comme demandé, et n'a pas écrit ma prédiction. Les trois questions et l'idée de tester le CHECK dans une transaction annulée m'ont été proposées par un assistant, les réponses sont les miennes. J'ai aussi collé par erreur deux commandes `docker` dans l'invite `psql` : rien ne s'est exécuté, et je suis sorti avec `\q`.
+
+## Étape 4 : la verticale items
+
+### Mon choix pour traduire les exceptions en codes HTTP
+J'ai pris un gestionnaire d'exceptions global dans `main.py` (`@app.exception_handler(DomainError)`) plutôt qu'un `try/except` dans chaque route. La correspondance exception → code (`RessourceIntrouvable` → 404, `ConflitMetier` → 409, `AccesRefuse` → 403) est écrite à un seul endroit, `STATUS_PAR_EXCEPTION`, donc une nouvelle route ne peut pas oublier de la traduire. Le prix : en lisant une route, on ne voit pas qu'elle peut renvoyer un 404.
+
+Limite repérée à la relecture : le gestionnaire cherche le type exact (`type(exc)`). Une sous-classe de `RessourceIntrouvable` donnerait donc un 400 par défaut. Je n'en ai pas pour l'instant, mais il faudra y penser à l'étape 7.
+
+### Point de contrôle de l'étape 1 (que fait `get_db` si une route lève une exception après un ajout ?)
+Ma réponse : « Non, il n'est pas en base. Le `add()` le met juste dans la session, et comme l'exception arrive avant le `commit()`, le `close()` dans le `finally` de `get_db` annule tout. »
+
+Correction de l'assistant : c'est le `rollback()` du `except` qui annule la transaction, le `close()` libère seulement la session. Et si un `flush()` a déjà envoyé l'`INSERT`, il reste dans la transaction non validée et est annulé avec elle, mais la séquence d'identifiants a quand même avancé.
+
+Vérifié en vrai (relevé par Claude Code) : un `POST /items` avec `owner_id: 9999` donne une **500** (`ForeignKeyViolation` sur `items_owner_id_fkey`, levée au `flush()`), la table n'a gagné aucune ligne, et l'id 4 est perdu.
+
+### Quelle couche devrait détecter un `owner_id` inexistant ?
+Le service. C'est lui qui porte les règles métier : il devrait vérifier que l'utilisateur existe et lever `RessourceIntrouvable`, ce qui donnerait un 404 propre. Une 500 signale un bug du serveur, alors que la faute est dans la requête du client. Je ne l'ai pas ajouté : le TP demande d'abord d'observer le comportement.
+
+**Ma réponse détaillée (après avoir observé le résultat).** Ma première réponse mettait le repository, « parce que c'est lui qui parle à la base ». L'assistant m'a fait remarquer que le repository accède aux données et que c'est le service qui décide de ce qui est permis : je retiens donc le service.
+
+Personne ne vérifie avant : c'est la base qui refuse, au `flush()`, à cause de la clé étrangère `items_owner_id_fkey`. L'erreur sort sous la forme d'une `IntegrityError` que mon gestionnaire ne connaît pas, donc FastAPI répond 500. Pourtant la faute est celle du client, qui a référencé un utilisateur qui n'existe pas. Je mettrais un 404, comme mon `RessourceIntrouvable` (un 422 serait aussi défendable).
+
+La vérification ne va pas dans le router, ça mélangerait HTTP et métier.
+
+La clé étrangère reste utile même si le service vérifie : si l'utilisateur est supprimé entre la vérification et l'`INSERT`, seule la base peut le voir, et dans ce cas le résultat serait de nouveau une 500.
+
+### Limites de la verticale items
+- **Six routes au lieu de cinq** : j'ai gardé `PUT` en plus de `PATCH`, parce que mes tests de la séance 2 le couvrent.
+- **`PUT` peut changer le propriétaire** (`ItemCreate` contient `owner_id`), et `replace` ne vérifie pas que le nouveau propriétaire existe (même 500). À corriger avec l'ownership, en séance 5.
+- **`add()` du repository sert aussi à enregistrer un item modifié** (`replace`, `update`) : le nom est trompeur, `save` serait mieux.
+- **Changement de contrat** : `tarif_jour` sort maintenant en chaîne JSON (`"8.50"` et non `8.5`), et l'entrée est plus stricte (`max_digits=10`, `decimal_places=2`, donc `8.555` donne un 422).
+- **Mes 79 tests de la séance 2 ne sont pas rebranchés** : ils s'appuient sur `FAKE_DB`, qui n'existe plus. C'est le « pour aller plus loin » du TP. Mesuré après l'étape 4 : 7 passed et 72 errors (erreurs à l'initialisation de la fixture `storage`, `AttributeError: module 'app.routers.items' has no attribute 'FAKE_DB'`). Les 7 qui passent sont ceux de `test_schemas.py`, qui ne passent pas par HTTP. Les 72 erreurs viennent d'une seule cause.
+
+### Qui a fait quoi (étapes 4 et 5)
+Claude Code a écrit le code à partir d'un plan que j'ai relu avant l'exécution, avec un diff relu pour chaque fichier. Plusieurs choix m'ont été recommandés par l'assistant (hors Claude Code) et je les ai acceptés : `Decimal` plutôt que `float` pour `tarif_jour`, `icontains(q, autoescape=True)` pour la recherche, `PUT` conservé, gestionnaire global pour les exceptions. Le plan de Claude Code proposait lui aussi le gestionnaire global.
+
+## Le N+1 (étape 5)
+
+J'ai ajouté un champ `owner` (`id` et `display_name` seulement) à `ItemRead`, puis inséré 20 utilisateurs avec un item chacun, en plus des 2 items d'Alice : 22 items et 21 propriétaires distincts. Mesure faite par Claude Code avec `docker compose logs --since 30s backend | grep -c "SELECT"` pour `GET /items?limit=50`, après un `GET` d'échauffement.
+
+| | Ma prédiction | Mesuré |
+|---|---|---|
+| Avant la correction | 23 | 22 |
+| Après `selectinload(Item.owner)` | 2 | 2 |
+
+**D'où viennent les requêtes.** Avant : 1 requête sur `items`, puis 21 requêtes `WHERE users.id = ...`, une par propriétaire distinct. Il n'y a aucune boucle dans mon code : c'est Pydantic qui lit `item.owner` en construisant `ItemRead` (le `response_model` de la route), ce qui déclenche le chargement paresseux de la relation.
+
+**Mon écart de 1.** Je comptais une requête par item. Mais deux items appartiennent à Alice : après le premier, son `User` est dans la session, donc le second n'émet rien. L'assistant m'avait signalé ce piège avant ma prédiction, et je n'en ai pas tenu compte.
+
+**Après la correction.** Une requête pour la liste, une seule pour tous les propriétaires (`WHERE users.id IN (1, ..., 21)`) : le nombre de requêtes ne dépend plus du nombre d'items.
+
+**Limite.** `selectinload` charge l'objet `User` complet, `email` et `password_hash` compris. C'est `OwnerRead` qui les empêche de sortir dans la réponse, pas la requête. Pour ne charger que `id` et `display_name`, il faudrait `load_only`, que je n'ai pas fait.
+
+Nettoyage fait ensuite : les 20 utilisateurs de test supprimés (leurs items partent en cascade), `SQL_ECHO` remis à `false`, backend recréé.
