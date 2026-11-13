@@ -149,3 +149,29 @@ J'ai ajouté un champ `owner` (`id` et `display_name` seulement) à `ItemRead`, 
 **Limite.** `selectinload` charge l'objet `User` complet, `email` et `password_hash` compris. C'est `OwnerRead` qui les empêche de sortir dans la réponse, pas la requête. Pour ne charger que `id` et `display_name`, il faudrait `load_only`, que je n'ai pas fait.
 
 Nettoyage fait ensuite : les 20 utilisateurs de test supprimés (leurs items partent en cascade), `SQL_ECHO` remis à `false`, backend recréé.
+
+
+## Le frontend sur la vraie base (étape 6.4)
+
+J'ai refait le parcours du TP 1 (liste, détail, création d'un item) avec le backend branché sur PostgreSQL. Aucun utilisateur de démonstration à créer : Alice (id 1) existait déjà.
+
+### Ce qui a marché sans rien changer
+- **Liste et détail** : le contrat de lecture n'a pas changé (le champ `owner` ajouté à `ItemRead` est un ajout que le frontend ignore).
+- **Le chemin d'erreur 422** : un titre de deux caractères donne toujours le message du backend avec la saisie conservée.
+- **La persistance** : après `docker compose restart`, les items sont toujours là (contrairement à l'étape 6 du TP 1, où ils disparaissaient).
+
+### Ce que j'ai dû modifier dans `frontend/`
+
+| Modification | Changement de contrat qui l'a provoquée |
+|---|---|
+| `api_client.create_item` reçoit un paramètre `owner_id` et l'envoie dans le JSON (`frontend/app/api_client.py`) | `POST /items` exige maintenant un `owner_id` (≥ 1). Sans lui, le backend répond 422 « owner_id : Field required » : le frontend du TP 1 l'affichait proprement, c'est exactement ce que le TP attendait de lui |
+| La route de création passe `owner_id=1`, avec un commentaire `# TODO séance 5` (`frontend/app/routers/items.py`) | Valeur provisoire : en séance 5, le propriétaire sera l'utilisateur connecté, déduit du jeton par le backend, et ce champ disparaîtra |
+
+### Changements de contrat qui n'ont demandé aucune modification
+- **`tarif_jour` sort en chaîne JSON** (`"8.50"` au lieu de `8.5`) parce que la colonne est un `Numeric` : le template ne fait qu'afficher `{{ item.tarif_jour }}`, donc l'affichage passe de `8.5 €` à `8.50 €`, et `12` à `12.00`. Cosmétique.
+- **L'entrée `tarif_jour` est plus stricte** (au plus deux décimales), mais le formulaire du frontend impose déjà `step="0.01"`.
+
+### Limites que je connais
+- **`owner_id=1` est écrit en dur** : dans un clone propre, la base est vierge et il n'y a pas d'utilisateur 1. Une création depuis le frontend donnerait la 500 de l'étape 4 (clé étrangère). Je n'ai pas ajouté de script de démonstration, c'est un « pour aller plus loin » du TP.
+- **Les réservations sont toujours en mémoire** dans le backend (étape 7) : un `docker compose restart` les efface, alors que les items survivent.
+- Vérifié par Claude Code avec `curl` (création valide, redirection, base, restart, affichage, erreur), puis refait par moi dans Chrome : liste, détail, création, F5 sans doublon, `docker compose restart` (les items survivent), erreur du backend avec la saisie conservée. Les deux items d'origine sont toujours là après nettoyage de mon item de test.

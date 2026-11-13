@@ -67,6 +67,7 @@ class ApiClient:
 
     def create_item(
         self,
+        owner_id: int,
         titre: str,
         description: str | None,
         tarif_jour: float,
@@ -76,6 +77,7 @@ class ApiClient:
             "POST",
             "/items",
             json={
+                "owner_id": owner_id,
                 "titre": titre,
                 "description": description,
                 "tarif_jour": tarif_jour,
