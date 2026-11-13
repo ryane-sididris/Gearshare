@@ -1,12 +1,50 @@
 services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Applique les migrations une fois, puis s'arrête (pas de restart). Le backend attend sa fin.
+  migrate:
+    build: ./backend
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    # Ces montages servent au développement : une migration écrite sur la machine est appliquée
+    # sans reconstruire l'image. Ils ne sont pas nécessaires au fonctionnement : l'image contient
+    # déjà app/, alembic/ et alembic.ini grâce aux COPY du Dockerfile.
+    volumes:
+      - ./backend/app:/code/app
+      - ./backend/alembic:/code/alembic
+      - ./backend/alembic.ini:/code/alembic.ini
+    command: alembic upgrade head
+
   backend:
     build: ./backend
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
     volumes:
       - ./backend/app:/code/app
       - ./backend/tests:/code/tests
       - ./backend/pytest.ini:/code/pytest.ini
+      - ./backend/alembic:/code/alembic
+      - ./backend/alembic.ini:/code/alembic.ini
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
   frontend:
@@ -20,3 +58,6 @@ services:
     volumes:
       - ./frontend/app:/code/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8080 --reload
+
+volumes:
+  pgdata:

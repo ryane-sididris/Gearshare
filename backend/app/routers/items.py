@@ -1,67 +1,57 @@
-from fastapi import APIRouter, HTTPException, Path, Query, Response
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, Path, Query, Response, status
+
+from app.api.deps import DbSession
+from app.models.item import Item
+from app.repositories.item import ItemRepository
 from app.schemas.item import ItemCreate, ItemRead, ItemUpdate
+from app.services.item import ItemService
 
 router = APIRouter(prefix="/items", tags=["items"])
 
-FAKE_DB: dict[int, dict] = {}
+
+def get_item_service(db: DbSession) -> ItemService:
+    return ItemService(ItemRepository(db))
 
 
-def _next_id() -> int:
-    return max(FAKE_DB, default=0) + 1
-
-
-def _get_or_404(item_id: int) -> dict:
-    item = FAKE_DB.get(item_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail=f"Item {item_id} introuvable")
-    return item
+Service = Annotated[ItemService, Depends(get_item_service)]
+ItemId = Annotated[int, Path(ge=1)]
 
 
 @router.get("", response_model=list[ItemRead])
 def list_items(
+    service: Service,
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     q: str | None = None,
     disponible: bool | None = None,
-):
-    items = list(FAKE_DB.values())
-    if q is not None:
-        items = [i for i in items if q.lower() in i["titre"].lower()]
-    if disponible is not None:
-        items = [i for i in items if i["disponible"] == disponible]
-    return items[skip : skip + limit]
+) -> list[Item]:
+    return service.list(skip=skip, limit=limit, q=q, disponible=disponible)
 
 
-@router.post("", response_model=ItemRead, status_code=201)
-def create_item(payload: ItemCreate):
-    item_id = _next_id()
-    item = {"id": item_id, **payload.model_dump()}
-    FAKE_DB[item_id] = item
-    return item
+@router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)
+def create_item(payload: ItemCreate, service: Service) -> Item:
+    return service.create(payload)
 
 
 @router.get("/{item_id}", response_model=ItemRead)
-def get_item(item_id: int = Path(ge=1)):
-    return _get_or_404(item_id)
+def get_item(item_id: ItemId, service: Service) -> Item:
+    return service.get(item_id)
 
 
 @router.put("/{item_id}", response_model=ItemRead)
-def replace_item(payload: ItemCreate, item_id: int = Path(ge=1)):
-    _get_or_404(item_id)
-    item = {"id": item_id, **payload.model_dump()}
-    FAKE_DB[item_id] = item
-    return item
+def replace_item(item_id: ItemId, payload: ItemCreate, service: Service) -> Item:
+    return service.replace(item_id, payload)
 
 
 @router.patch("/{item_id}", response_model=ItemRead)
-def update_item(payload: ItemUpdate, item_id: int = Path(ge=1)):
-    item = _get_or_404(item_id)
-    item.update(payload.model_dump(exclude_unset=True))
-    return item
+def update_item(item_id: ItemId, payload: ItemUpdate, service: Service) -> Item:
+    return service.update(item_id, payload)
 
 
-@router.delete("/{item_id}", status_code=204, response_class=Response)
-def delete_item(item_id: int = Path(ge=1)):
-    _get_or_404(item_id)
-    del FAKE_DB[item_id]
+@router.delete(
+    "/{item_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response
+)
+def delete_item(item_id: ItemId, service: Service) -> None:
+    service.delete(item_id)

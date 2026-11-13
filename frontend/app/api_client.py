@@ -67,6 +67,7 @@ class ApiClient:
 
     def create_item(
         self,
+        owner_id: int,
         titre: str,
         description: str | None,
         tarif_jour: float,
@@ -76,6 +77,7 @@ class ApiClient:
             "POST",
             "/items",
             json={
+                "owner_id": owner_id,
                 "titre": titre,
                 "description": description,
                 "tarif_jour": tarif_jour,
@@ -90,21 +92,23 @@ class ApiClient:
         )
 
     def create_reservation(
-        self, item_id: int, date_debut: date, date_fin: date
+        self, item_id: int, borrower_id: int, date_debut: date, date_fin: date
     ) -> dict[str, Any]:
         return self._send(
             "POST",
             "/reservations",
             json={
                 "item_id": item_id,
+                "borrower_id": borrower_id,
                 "date_debut": date_debut.isoformat(),
                 "date_fin": date_fin.isoformat(),
             },
         )
 
     def annuler_reservation(self, reservation_id: int) -> dict[str, Any]:
-        # Le backend expose POST /reservations/{id}/annuler (pas de PATCH).
-        return self._send("POST", f"/reservations/{reservation_id}/annuler")
+        return self._send(
+            "PATCH", f"/reservations/{reservation_id}", json={"statut": "annulee"}
+        )
 
 
 api_client = ApiClient(base_url=os.environ["API_BASE_URL"])
