@@ -36,7 +36,7 @@
         <tr>
           <td>{{ r.date_debut }}</td>
           <td>{{ r.date_fin }}</td>
-          <td>{{ "Active" if r.statut == "active" else "Annulée" }}</td>
+          <td>{{ {"active": "Active", "annulee": "Annulée", "terminee": "Terminée"}.get(r.statut, "Annulée") }}</td>
           <td>
             {% if r.statut == "active" %}
               <form method="post" action="/reservations/{{ r.id }}">
