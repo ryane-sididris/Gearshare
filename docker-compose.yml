@@ -13,12 +13,30 @@ services:
       timeout: 3s
       retries: 10
 
+  # Applique les migrations une fois, puis s'arrête (pas de restart). Le backend attend sa fin.
+  migrate:
+    build: ./backend
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    # Ces montages servent au développement : une migration écrite sur la machine est appliquée
+    # sans reconstruire l'image. Ils ne sont pas nécessaires au fonctionnement : l'image contient
+    # déjà app/, alembic/ et alembic.ini grâce aux COPY du Dockerfile.
+    volumes:
+      - ./backend/app:/code/app
+      - ./backend/alembic:/code/alembic
+      - ./backend/alembic.ini:/code/alembic.ini
+    command: alembic upgrade head
+
   backend:
     build: ./backend
     env_file: .env
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
     volumes:
