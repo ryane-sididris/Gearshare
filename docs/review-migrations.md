@@ -94,4 +94,4 @@ Mes trois réponses étaient justes. Une nuance sur la troisième : avec la migr
 
 ### Qui a fait quoi
 
-L'agent (Claude Code) s'est arrêté avant d'appliquer, comme demandé, et n'a pas écrit ma prédiction. Les trois questions et l'idée de tester le CHECK dans une transaction annulée m'ont été proposées par un assistant (Claude, hors Claude Code) ; les réponses sont les miennes. J'ai aussi collé par erreur deux commandes `docker` dans l'invite `psql` : rien ne s'est exécuté, et je suis sorti avec `\q`.
+L'agent (Claude Code) s'est arrêté avant d'appliquer, comme demandé, et n'a pas écrit ma prédiction. Les trois questions et l'idée de tester le CHECK dans une transaction annulée m'ont été proposées par un assistant, les réponses sont les miennes. J'ai aussi collé par erreur deux commandes `docker` dans l'invite `psql` : rien ne s'est exécuté, et je suis sorti avec `\q`.
