@@ -326,3 +326,6 @@ Sécuriser l'application : comptes, JWT, propriété, tests et connexion côté 
 ## Mon avis
 - Ce qui m'a le plus appris, c'est de voir la faille avant de la corriger (204 puis 403) et le jeton forgé avec un secret faible.
 - Ce que je ferais autrement : attendre que le backend soit prêt avant d'enchaîner une commande qui en dépend.
+
+### Pull request
+PR #7, fusionnée avec un commit de fusion (pas de squash).
