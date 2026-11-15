@@ -244,6 +244,8 @@ Faite dans le navigateur, avec l'onglet Réseau, avec l'aide d'un assistant (hor
 - L'agent a bien fait plusieurs choses : il s'est arrêté sur l'incident de branche au lieu de deviner, il a vérifié `python-multipart` avant de fixer la version, il a signalé le problème du `Dockerfile` d'avance, et il a testé le format réel du 422 avant d'ajuster `messages()`.
 - Limites relevées : `tarif_jour` revient en `0.0` après une erreur, `removeprefix("Value error, ")` dépend d'un libellé interne de Pydantic, la liste est limitée à 20 items sans pagination, les messages du backend sont affichés en anglais, et `/items/abc` renvoie sans doute un JSON brut du frontend (lecture du code, non testé).
 
+**Pull request :** PR #5, « TP 4 (séance 4), TP 1 : frontend séparé branché sur l'API », fusionnée avec un commit de fusion (pas de squash).
+
 # REVIEW — Séance 4, TP 2
 
 Backend en couches sur PostgreSQL. Branche `tp4-backend-db`, PR #6 fusionnée avec un commit de fusion. Le détail est dans `docs/` : `review-migrations.md`, `choix-migrations.md`, `cas-tests-chevauchement.md` et `review-couches.md`.
