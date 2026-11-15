@@ -67,7 +67,7 @@ psycopg.errors.NotNullViolation: column "prix_jour" of relation "items" contains
 
 `alembic current` répond toujours `fb7cff9f4df1` : rien n'a été appliqué, comme prévu.
 
-**Le CHECK, testé dans une transaction annulée.** J'ai fait `BEGIN; ALTER TABLE items DROP COLUMN tarif_jour;` puis `\d items` : la section « Check constraints » a disparu, il ne reste que la clé primaire, l'index et la clé étrangère. Après `ROLLBACK`, la colonne et son CHECK sont revenus. Petit raté de ma part : j'avais écrit `ROLLBACK;` sur la ligne juste après `\d items`, et psql l'a ignoré (`\d: extra argument "ROLLBACK;" ignored`). La transaction est restée ouverte (l'invite affichait `gearshare=*#`) jusqu'à ce que je tape `ROLLBACK;` seul sur sa ligne.
+**Le CHECK, testé dans une transaction annulée.** J'ai fait `BEGIN; ALTER TABLE items DROP COLUMN tarif_jour;` puis `\d items`. La section « Check constraints » a disparu, il ne reste que la clé primaire, l'index et la clé étrangère. Après `ROLLBACK`, la colonne et son CHECK sont revenus. Petit raté de ma part : j'avais écrit `ROLLBACK;` sur la ligne juste après `\d items`, et psql l'a ignoré (`\d: extra argument "ROLLBACK;" ignored`). La transaction est restée ouverte (l'invite affichait `gearshare=*#`) jusqu'à ce que je tape `ROLLBACK;` seul sur sa ligne.
 
 **La correction à la main.** J'ai remplacé les deux lignes générées par `op.alter_column("items", "tarif_jour", new_column_name="prix_jour")` dans `upgrade()`, et fait l'inverse dans `downgrade()`, sans `server_default`. Après `upgrade head` :
 
@@ -76,7 +76,7 @@ psycopg.errors.NotNullViolation: column "prix_jour" of relation "items" contains
 | 1 | Vélo de ville | 8.50 |
 | 2 | Tente deux places | 12.00 |
 
-Le CHECK est toujours là : `items_tarif_jour_positif CHECK (prix_jour > 0::numeric)`. PostgreSQL a mis à jour l'expression, mais pas le nom, qui parle encore de `tarif_jour`.
+Le CHECK est toujours là : `items_tarif_jour_positif CHECK (prix_jour > 0::numeric)`. PostgreSQL a mis à jour l'expression mais pas le nom, qui parle encore de `tarif_jour`.
 
 **Le retour en arrière.** `alembic downgrade -1` a rendu les tarifs sous le nom `tarif_jour` (8.50 et 12.00). J'ai ensuite supprimé le fichier de migration de renommage, remis `tarif_jour` dans le modèle, puis vérifié : `alembic current` donne `fb7cff9f4df1 (head)`, `alembic check` répond « No new upgrade operations detected », et `git status` ne montre plus aucune modification sur `item.py`.
 
@@ -87,76 +87,69 @@ Mes trois réponses étaient justes. Une nuance sur la troisième : avec la migr
 ### Ce que j'en retiens
 
 - L'autogenerate ne sait pas qu'une colonne a été renommée. Il propose d'en ajouter une et d'en supprimer une autre, donc il faut lire la migration avant de l'appliquer.
-- L'erreur qui m'a arrêté était la bonne : si j'avais « réparé » avec un `server_default`, la migration serait passée et aurait effacé les prix sans rien dire.
+- L'erreur qui m'a arrêté était la bonne. Si j'avais « réparé » avec un `server_default`, la migration serait passée et aurait effacé les prix sans rien dire.
 - Le `downgrade()` généré aurait échoué lui aussi (une colonne `NOT NULL` ajoutée sur une table qui a des lignes), et il ne recrée pas le CHECK.
 - Alembic ne compare pas les CHECK. PostgreSQL les supprime avec la colonne, et au renommage il met à jour l'expression mais garde le nom. Si je gardais un renommage, il faudrait aussi renommer la contrainte.
 - PostgreSQL exécute le DDL dans une transaction : la migration qui a échoué n'a rien laissé derrière elle.
 
 ### Qui a fait quoi
 
-L'agent (Claude Code) s'est arrêté avant d'appliquer, comme demandé, et n'a pas écrit ma prédiction. Les trois questions et l'idée de tester le CHECK dans une transaction annulée m'ont été proposées par un assistant, les réponses sont les miennes. J'ai aussi collé par erreur deux commandes `docker` dans l'invite `psql` : rien ne s'est exécuté, et je suis sorti avec `\q`.
+L'agent (Claude Code) s'est arrêté avant d'appliquer, comme demandé, et n'a pas écrit ma prédiction. Les trois questions et l'idée de tester le CHECK dans une transaction annulée m'ont été proposées par un assistant, les réponses sont les miennes. J'ai aussi collé par erreur deux commandes `docker` dans l'invite `psql`. Rien ne s'est exécuté, et je suis sorti avec `\q`.
 
 ## Étape 4 : la verticale items
 
-### Mon choix pour traduire les exceptions en codes HTTP
-J'ai pris un gestionnaire d'exceptions global dans `main.py` (`@app.exception_handler(DomainError)`) plutôt qu'un `try/except` dans chaque route. La correspondance exception → code (`RessourceIntrouvable` → 404, `ConflitMetier` → 409, `AccesRefuse` → 403) est écrite à un seul endroit, `STATUS_PAR_EXCEPTION`, donc une nouvelle route ne peut pas oublier de la traduire. Le prix : en lisant une route, on ne voit pas qu'elle peut renvoyer un 404.
+### Traduction des exceptions en codes HTTP
+J'ai pris un gestionnaire d'exceptions global dans `main.py` plutôt qu'un `try/except` dans chaque route. La correspondance exception → code (`RessourceIntrouvable` 404, `ConflitMetier` 409, `AccesRefuse` 403) est écrite à un seul endroit, donc une nouvelle route ne peut pas l'oublier. Le prix : en lisant une route, on ne voit pas qu'elle peut renvoyer un 404.
 
-Limite repérée à la relecture : le gestionnaire cherche le type exact (`type(exc)`). Une sous-classe de `RessourceIntrouvable` donnerait donc un 400 par défaut. Je n'en ai pas pour l'instant, mais il faudra y penser à l'étape 7.
+Au départ, le gestionnaire cherchait le type exact (`type(exc)`), donc une sous-classe aurait donné un 400. C'est corrigé à la séance 5 : il remonte la hiérarchie des classes.
 
-### Point de contrôle de l'étape 1 (que fait `get_db` si une route lève une exception après un ajout ?)
+### Point de contrôle de l'étape 1 : que fait `get_db` si une route lève une exception après un ajout ?
 Ma réponse : « Non, il n'est pas en base. Le `add()` le met juste dans la session, et comme l'exception arrive avant le `commit()`, le `close()` dans le `finally` de `get_db` annule tout. »
 
-Correction de l'assistant : c'est le `rollback()` du `except` qui annule la transaction, le `close()` libère seulement la session. Et si un `flush()` a déjà envoyé l'`INSERT`, il reste dans la transaction non validée et est annulé avec elle, mais la séquence d'identifiants a quand même avancé.
+Correction de l'assistant : c'est le `rollback()` du `except` qui annule la transaction, le `close()` libère seulement la session. Et si un `flush()` a déjà envoyé l'`INSERT`, il reste dans la transaction non validée et il est annulé avec elle, mais la séquence d'identifiants a quand même avancé.
 
-Vérifié en vrai (relevé par Claude Code) : un `POST /items` avec `owner_id: 9999` donne une **500** (`ForeignKeyViolation` sur `items_owner_id_fkey`, levée au `flush()`), la table n'a gagné aucune ligne, et l'id 4 est perdu.
+Vérifié en vrai par Claude Code : un `POST /items` avec `owner_id: 9999` donne une 500 (`ForeignKeyViolation` sur `items_owner_id_fkey`, levée au `flush()`), la table n'a gagné aucune ligne et l'id 4 est perdu.
 
-### Quelle couche devrait détecter un `owner_id` inexistant ?
-Le service. C'est lui qui porte les règles métier : il devrait vérifier que l'utilisateur existe et lever `RessourceIntrouvable`, ce qui donnerait un 404 propre. Une 500 signale un bug du serveur, alors que la faute est dans la requête du client. Je ne l'ai pas ajouté : le TP demande d'abord d'observer le comportement.
+### Quelle couche doit détecter un `owner_id` inexistant ?
+Le service. C'est lui qui porte les règles métier : il devrait vérifier que l'utilisateur existe et lever `RessourceIntrouvable`, ce qui donnerait un 404 propre. Une 500 signale un bug du serveur, alors que la faute est dans la requête du client. Je ne l'ai pas ajouté, le TP demande d'abord d'observer le comportement.
 
-**Ma réponse détaillée (après avoir observé le résultat).** Ma première réponse mettait le repository, « parce que c'est lui qui parle à la base ». L'assistant m'a fait remarquer que le repository accède aux données et que c'est le service qui décide de ce qui est permis : je retiens donc le service.
+Ma première réponse mettait le repository, « parce que c'est lui qui parle à la base ». L'assistant m'a fait remarquer que le repository accède aux données et que c'est le service qui décide de ce qui est permis. Je retiens donc le service, et pas le router, qui mélangerait HTTP et métier.
 
-Personne ne vérifie avant : c'est la base qui refuse, au `flush()`, à cause de la clé étrangère `items_owner_id_fkey`. L'erreur sort sous la forme d'une `IntegrityError` que mon gestionnaire ne connaît pas, donc FastAPI répond 500. Pourtant la faute est celle du client, qui a référencé un utilisateur qui n'existe pas. Je mettrais un 404, comme mon `RessourceIntrouvable` (un 422 serait aussi défendable).
-
-La vérification ne va pas dans le router, ça mélangerait HTTP et métier.
-
-La clé étrangère reste utile même si le service vérifie : si l'utilisateur est supprimé entre la vérification et l'`INSERT`, seule la base peut le voir, et dans ce cas le résultat serait de nouveau une 500.
+La clé étrangère reste utile même si le service vérifie. Si l'utilisateur est supprimé entre la vérification et l'`INSERT`, seule la base peut le voir.
 
 ### Limites de la verticale items
 - **Six routes au lieu de cinq** : j'ai gardé `PUT` en plus de `PATCH`, parce que mes tests de la séance 2 le couvrent.
-- **`PUT` peut changer le propriétaire** (`ItemCreate` contient `owner_id`), et `replace` ne vérifie pas que le nouveau propriétaire existe (même 500). À corriger avec l'ownership, en séance 5.
-- **`add()` du repository sert aussi à enregistrer un item modifié** (`replace`, `update`) : le nom est trompeur, `save` serait mieux.
+- **`PUT` pouvait changer le propriétaire** (`ItemCreate` contenait `owner_id`). Corrigé à la séance 5 : `owner_id` n'est plus dans les schémas.
+- **`add()` du repository sert aussi à enregistrer un item modifié** (`replace`, `update`). Le nom est trompeur, `save` serait mieux.
 - **Changement de contrat** : `tarif_jour` sort maintenant en chaîne JSON (`"8.50"` et non `8.5`), et l'entrée est plus stricte (`max_digits=10`, `decimal_places=2`, donc `8.555` donne un 422).
-- **Mes 79 tests de la séance 2 ne sont pas rebranchés** : ils s'appuient sur `FAKE_DB`, qui n'existe plus. C'est le « pour aller plus loin » du TP. Mesuré après l'étape 4 : 7 passed et 72 errors (erreurs à l'initialisation de la fixture `storage`, `AttributeError: module 'app.routers.items' has no attribute 'FAKE_DB'`). Les 7 qui passent sont ceux de `test_schemas.py`, qui ne passent pas par HTTP. Les 72 erreurs viennent d'une seule cause.
+- **Tests** : mes 79 tests de la séance 2 se sont cassés après l'étape 4 (7 passent, 72 sont en erreur, `AttributeError: module 'app.routers.items' has no attribute 'FAKE_DB'`). Les 7 qui passent sont ceux de `test_schemas.py`, qui ne passent pas par HTTP. Ils sont rebranchés sur une base de test à la séance 5.
 
 ### Qui a fait quoi (étapes 4 et 5)
-Claude Code a écrit le code à partir d'un plan que j'ai relu avant l'exécution, avec un diff relu pour chaque fichier. Plusieurs choix m'ont été recommandés par l'assistant (hors Claude Code) et je les ai acceptés : `Decimal` plutôt que `float` pour `tarif_jour`, `icontains(q, autoescape=True)` pour la recherche, `PUT` conservé, gestionnaire global pour les exceptions. Le plan de Claude Code proposait lui aussi le gestionnaire global.
+Claude Code a écrit le code à partir d'un plan que j'ai relu avant l'exécution, avec un diff relu pour chaque fichier. Plusieurs choix m'ont été recommandés par l'assistant (hors Claude Code) et je les ai acceptés : `Decimal` plutôt que `float` pour `tarif_jour`, `icontains(q, autoescape=True)` pour la recherche, `PUT` conservé et gestionnaire global pour les exceptions. Le plan de Claude Code proposait lui aussi le gestionnaire global.
 
 ## Le N+1 (étape 5)
 
-J'ai ajouté un champ `owner` (`id` et `display_name` seulement) à `ItemRead`, puis inséré 20 utilisateurs avec un item chacun, en plus des 2 items d'Alice : 22 items et 21 propriétaires distincts. Mesure faite par Claude Code avec `docker compose logs --since 30s backend | grep -c "SELECT"` pour `GET /items?limit=50`, après un `GET` d'échauffement.
+J'ai ajouté un champ `owner` (`id` et `display_name` seulement) à `ItemRead`, puis inséré 20 utilisateurs avec un item chacun, en plus des 2 items d'Alice : 22 items et 21 propriétaires distincts. Claude Code a compté les requêtes avec `docker compose logs --since 30s backend | grep -c "SELECT"` pour `GET /items?limit=50`, après un `GET` d'échauffement.
 
-| | Ma prédiction | Mesuré |
-|---|---|---|
-| Avant la correction | 23 | 22 |
-| Après `selectinload(Item.owner)` | 2 | 2 |
+| | Requêtes SELECT |
+|---|---|
+| Avant la correction | 22 |
+| Après `selectinload(Item.owner)` | 2 |
 
-**D'où viennent les requêtes.** Avant : 1 requête sur `items`, puis 21 requêtes `WHERE users.id = ...`, une par propriétaire distinct. Il n'y a aucune boucle dans mon code : c'est Pydantic qui lit `item.owner` en construisant `ItemRead` (le `response_model` de la route), ce qui déclenche le chargement paresseux de la relation.
+**D'où viennent les requêtes.** Avant : 1 requête sur `items`, puis 21 requêtes `WHERE users.id = ...`, une par propriétaire distinct. Il n'y a aucune boucle dans mon code. C'est Pydantic qui lit `item.owner` en construisant `ItemRead` (le `response_model` de la route), ce qui déclenche le chargement paresseux de la relation. Il y a 22 requêtes et pas 23 parce que deux items appartiennent à Alice : après le premier, son `User` est dans la session, donc le second n'émet rien.
 
-**Mon écart de 1.** Je comptais une requête par item. Mais deux items appartiennent à Alice : après le premier, son `User` est dans la session, donc le second n'émet rien. L'assistant m'avait signalé ce piège avant ma prédiction, et je n'en ai pas tenu compte.
-
-**Après la correction.** Une requête pour la liste, une seule pour tous les propriétaires (`WHERE users.id IN (1, ..., 21)`) : le nombre de requêtes ne dépend plus du nombre d'items.
+**Après la correction.** Une requête pour la liste, une seule pour tous les propriétaires (`WHERE users.id IN (1, ..., 21)`). Le nombre de requêtes ne dépend plus du nombre d'items.
 
 **Limite.** `selectinload` charge l'objet `User` complet, `email` et `password_hash` compris. C'est `OwnerRead` qui les empêche de sortir dans la réponse, pas la requête. Pour ne charger que `id` et `display_name`, il faudrait `load_only`, que je n'ai pas fait.
 
 Nettoyage fait ensuite : les 20 utilisateurs de test supprimés (leurs items partent en cascade), `SQL_ECHO` remis à `false`, backend recréé.
 
-
 ## Le frontend sur la vraie base (étape 6.4)
 
-J'ai refait le parcours du TP 1 (liste, détail, création d'un item) avec le backend branché sur PostgreSQL. Aucun utilisateur de démonstration à créer : Alice (id 1) existait déjà.
+J'ai refait le parcours du TP 1 (liste, détail, création d'un item) avec le backend branché sur PostgreSQL. Aucun utilisateur de démonstration à créer, Alice (id 1) existait déjà.
 
 ### Ce qui a marché sans rien changer
-- **Liste et détail** : le contrat de lecture n'a pas changé (le champ `owner` ajouté à `ItemRead` est un ajout que le frontend ignore).
+- **Liste et détail** : le contrat de lecture n'a pas changé. Le champ `owner` ajouté à `ItemRead` est un ajout que le frontend ignore.
 - **Le chemin d'erreur 422** : un titre de deux caractères donne toujours le message du backend avec la saisie conservée.
 - **La persistance** : après `docker compose restart`, les items sont toujours là (contrairement à l'étape 6 du TP 1, où ils disparaissaient).
 
@@ -164,40 +157,40 @@ J'ai refait le parcours du TP 1 (liste, détail, création d'un item) avec le ba
 
 | Modification | Changement de contrat qui l'a provoquée |
 |---|---|
-| `api_client.create_item` reçoit un paramètre `owner_id` et l'envoie dans le JSON (`frontend/app/api_client.py`) | `POST /items` exige maintenant un `owner_id` (≥ 1). Sans lui, le backend répond 422 « owner_id : Field required » : le frontend du TP 1 l'affichait proprement, c'est exactement ce que le TP attendait de lui |
-| La route de création passe `owner_id=1`, avec un commentaire `# TODO séance 5` (`frontend/app/routers/items.py`) | Valeur provisoire : en séance 5, le propriétaire sera l'utilisateur connecté, déduit du jeton par le backend, et ce champ disparaîtra |
+| `api_client.create_item` reçoit un paramètre `owner_id` et l'envoie dans le JSON (`frontend/app/api_client.py`) | `POST /items` exige maintenant un `owner_id` (≥ 1). Sans lui, le backend répond 422 « owner_id : Field required ». Le frontend du TP 1 l'affichait proprement, c'est ce que le TP attendait de lui |
+| La route de création passe `owner_id=1`, avec un commentaire `# TODO séance 5` (`frontend/app/routers/items.py`) | Valeur provisoire. En séance 5, le propriétaire est déduit du jeton et ce champ disparaît |
 
 ### Changements de contrat qui n'ont demandé aucune modification
-- **`tarif_jour` sort en chaîne JSON** (`"8.50"` au lieu de `8.5`) parce que la colonne est un `Numeric` : le template ne fait qu'afficher `{{ item.tarif_jour }}`, donc l'affichage passe de `8.5 €` à `8.50 €`, et `12` à `12.00`. Cosmétique.
+- **`tarif_jour` sort en chaîne JSON** (`"8.50"` au lieu de `8.5`) parce que la colonne est un `Numeric`. Le template ne fait qu'afficher `{{ item.tarif_jour }}`, donc l'affichage passe de `8.5 €` à `8.50 €`, et `12` à `12.00`. C'est cosmétique.
 - **L'entrée `tarif_jour` est plus stricte** (au plus deux décimales), mais le formulaire du frontend impose déjà `step="0.01"`.
 
-### Limites que je connais
-- **`owner_id=1` est écrit en dur** : dans un clone propre, la base est vierge et il n'y a pas d'utilisateur 1. Une création depuis le frontend donnerait la 500 de l'étape 4 (clé étrangère). Je n'ai pas ajouté de script de démonstration, c'est un « pour aller plus loin » du TP.
-- **Les réservations sont toujours en mémoire** dans le backend (étape 7) : un `docker compose restart` les efface, alors que les items survivent.
-- Vérifié par Claude Code avec `curl` (création valide, redirection, base, restart, affichage, erreur), puis refait par moi dans Chrome : liste, détail, création, F5 sans doublon, `docker compose restart` (les items survivent), erreur du backend avec la saisie conservée. Les deux items d'origine sont toujours là après nettoyage de mon item de test.
+### Vérifications
+Claude Code a vérifié avec `curl` (création valide, redirection, base, restart, affichage, erreur). J'ai refait le parcours dans Chrome : liste, détail, création, F5 sans doublon, `docker compose restart` (les items survivent) et erreur du backend avec la saisie conservée. Les deux items d'origine sont toujours là après nettoyage de mon item de test.
 
+### Limites
+- **`owner_id=1` écrit en dur** : dans un clone propre, la base est vierge et il n'y a pas d'utilisateur 1, donc une création depuis le frontend donnerait la 500 de l'étape 4. Supprimé à la séance 5, le propriétaire vient du jeton.
+- **Les réservations étaient encore en mémoire** dans le backend (étape 7). Un `docker compose restart` les efface, alors que les items survivent.
 
 ## La verticale reservations et le frontend (étape 7)
 
 ### Ce que j'ai décidé
-- **Deux réservations jointives ne sont pas en conflit** (l'une finit le jour où l'autre commence) : la date de fin est exclue, comme dans mon schéma de la séance 3. La requête utilise donc des comparaisons strictes : `date_debut < fin` et `date_fin > debut`.
+- **Deux réservations jointives ne sont pas en conflit** (l'une finit le jour où l'autre commence), la date de fin est exclue comme dans mon schéma de la séance 3. La requête utilise donc des comparaisons strictes : `date_debut < fin` et `date_fin > debut`.
 - **J'ai suivi l'énoncé pour l'annulation** : `PATCH /reservations/{id}` avec `{"statut": "annulee"}` remplace ma route `POST /reservations/{id}/annuler`. Ça supprime l'écart que j'avais noté au TP 1.
-- Le tableau des sept cas de chevauchement est rempli par moi, mais la condition (deux comparaisons) m'a été donnée par l'assistant quand je lui ai demandé de simplifier. Je l'ai vérifiée sur mes sept cas, puis sur la base (voir `docs/cas-tests-chevauchement.md`).
+- Le tableau des sept cas de chevauchement est rempli par moi. La condition (deux comparaisons) m'a été donnée par l'assistant quand je lui ai demandé de simplifier. Je l'ai vérifiée sur mes sept cas, puis sur la base (voir `docs/cas-tests-chevauchement.md`).
 
 ### Ce que j'ai dû modifier dans `frontend/` et pourquoi
 
 | Modification | Changement de contrat qui l'a provoquée |
 |---|---|
-| `create_reservation` reçoit un `borrower_id` et l'envoie ; la route passe `borrower_id=1` avec un `# TODO séance 5` (`api_client.py`, `routers/reservations.py`) | `POST /reservations` exige maintenant un `borrower_id` (clé étrangère `NOT NULL`). Sans lui : 422 « borrower_id : Field required » |
+| `create_reservation` reçoit un `borrower_id` et l'envoie, la route passe `borrower_id=1` avec un `# TODO séance 5` (`api_client.py`, `routers/reservations.py`) | `POST /reservations` exige maintenant un `borrower_id` (clé étrangère `NOT NULL`). Sans lui : 422 « borrower_id : Field required » |
 | La route de réservation gère le 409 en plus du 422 (`routers/reservations.py`) | `POST /reservations` peut renvoyer 409 (créneau déjà pris, item indisponible), ce qu'il ne faisait jamais avant. Sans cette gestion, le frontend aurait affiché une page d'erreur au lieu du message |
 | `annuler_reservation` appelle `PATCH /reservations/{id}` avec `{"statut": "annulee"}` (`api_client.py`) | `POST /reservations/{id}/annuler` n'existe plus. Avant la correction, l'annulation répondait « introuvable » (404) |
 | Le statut s'affiche Active, Annulée ou Terminée (`templates/items/detail.html`) | `ReservationRead` accepte maintenant `terminee`, que mon ancien template aurait affiché « Annulée » |
 
-Dans Chrome, j'ai vu le message « Ce créneau est déjà réservé pour cet item » s'afficher sur la page de l'item (pas de page d'erreur), avec les dates conservées dans le formulaire. Le reste des vérifications (annulation, annulation répétée, item indisponible, statut « Terminée ») a été fait par Claude Code avec `curl` et une réservation de test, pas par moi dans le navigateur.
+Dans Chrome, j'ai vu le message « Ce créneau est déjà réservé pour cet item » s'afficher sur la page de l'item (pas de page d'erreur), avec les dates conservées dans le formulaire. Le reste (annulation, annulation répétée, item indisponible, statut « Terminée ») a été vérifié par Claude Code avec `curl` et une réservation de test, pas par moi dans le navigateur.
 
-### Limites que je connais
-- **`borrower_id=1` est écrit en dur** dans le frontend, comme `owner_id=1` : dans un clone propre, la base est vierge et il n'y a pas d'utilisateur 1, donc une réservation depuis le frontend donnerait une 500 (clé étrangère).
-- **Un `borrower_id` inexistant donne une 500** (`ForeignKeyViolation` sur `reservations_borrower_id_fkey`, base inchangée). Même défaut que `owner_id` : c'est le service qui devrait vérifier.
-- **La base ne garantit plus l'absence de chevauchement** : la contrainte `EXCLUDE` de mon schéma de la séance 3 n'est pas dans mes modèles ni dans ma migration. Seul le service protège, avec le risque de course décrit dans `docs/review-couches.md`.
-- **Le gestionnaire d'exceptions cherche le type exact** (`type(exc)`) : pas de sous-classe pour l'instant, donc pas de problème avec les réservations.
-- **Mes 79 tests de la séance 2 ne sont toujours pas rebranchés** (7 passed, 72 errors après l'étape 4).
+### Limites
+- **`borrower_id=1` écrit en dur** dans le frontend, comme `owner_id=1`. Supprimé à la séance 5, l'emprunteur vient du jeton.
+- **Un `borrower_id` inexistant donnait une 500** (`ForeignKeyViolation` sur `reservations_borrower_id_fkey`, base inchangée). Ce cas ne se présente plus depuis la séance 5.
+- **La base ne garantit plus l'absence de chevauchement.** La contrainte `EXCLUDE` de mon schéma de la séance 3 n'est pas dans mes modèles ni dans ma migration. Seul le service protège, avec le risque de course décrit dans `docs/review-couches.md`.
+- **Tests** : mes 79 tests de la séance 2 n'étaient pas rebranchés après l'étape 7 (7 passed, 72 errors). C'est fait à la séance 5.
