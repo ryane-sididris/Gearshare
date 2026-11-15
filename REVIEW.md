@@ -421,5 +421,45 @@ Faite dans le navigateur, avec l'onglet Réseau, après coup. Les contrôles dan
 - **Ce que l'agent a bien fait** : il s'est arrêté sur l'incident de branche au lieu de deviner ; il a vérifié la compatibilité de `python-multipart` avant de fixer une version ; il a signalé d'avance que le `Dockerfile` du backend ne pouvait pas être copié tel quel ; il a testé le format réel du 422 avant d'ajuster `messages()` ; le message de confirmation passe par un code fixe (`?ok=`), pas par du texte venu de l'URL.
 - **Limites relevées** : `tarif_jour` revient en `0.0` après une erreur (flottant) ; `removeprefix("Value error, ")` dépend d'un libellé interne de Pydantic ; la liste est limitée à 20 items, sans pagination ; les messages d'erreur du backend sont affichés en anglais ; `/items/abc` renvoie sans doute un JSON brut du frontend, puisque la route déclare `item_id: int` (lecture du code, non testé).
 
-### Ma prédiction vs réel
-Je n'ai pas écrit de prédictions avant les tests de cette séance : les vérifications sont celles du TP ou des plans de l'agent, exécutées après l'écriture. Aucun résultat n'a contredit les plans.
+
+# REVIEW — Séance 4, TP 2
+
+Backend en couches sur PostgreSQL (`seances/seance-4-webapp/tp/tp2-backend-db.md`). Branche `tp4-backend-db`, PR #6 fusionnée avec un commit de fusion. Le détail est dans `docs/` : `review-migrations.md`, `choix-migrations.md`, `cas-tests-chevauchement.md`, `review-couches.md`.
+
+Le code a été écrit par Claude Code à partir de plans que j'ai demandés puis validés (« propose-moi un plan, sans modifier aucun fichier », puis exécution). Un assistant (Claude, hors Claude Code) m'a aidé à décider, à relire les diffs et à rédiger une partie de ces documents. Les commits sont les miens : l'agent n'a fait ni `git commit` ni `git push`.
+
+## Ce qui a été fait
+| Étapes | Contenu |
+|---|---|
+| 0-1 | arborescence en couches, dépendances, `.gitignore`, configuration, session, `get_db`, `.env.example` |
+| 2-3 | modèles SQLAlchemy traduits de mon schéma de la séance 3, Alembic, migration initiale |
+| 3bis | renommage de colonne : migration générée (qui échoue), corrigée à la main, puis annulée |
+| 4 | verticale `items` (exceptions, schémas, repository, service, router), gestionnaire d'exceptions global |
+| 5 | N+1 : 22 requêtes avant, 2 après `selectinload` |
+| 6 | service `migrate` ; vérifié depuis un clone de GitHub, avec une migration cassée exprès |
+| 6.4 | frontend : `owner_id` ajouté, changements de contrat notés |
+| 7 | verticale `reservations`, requête de chevauchement (jointives acceptées), `PATCH` pour l'annulation |
+| 7.5 | frontend : `borrower_id`, 409 sur le formulaire, statut « Terminée » |
+
+## Erreurs et refus pendant la séance
+- **Chemin ambigu** : l'agent affichait `app/core/config.py` parce que son dossier de travail était devenu `backend/`. J'ai demandé `pwd` et un chemin absolu avant d'accepter.
+- **`Write` complet de `docker-compose.yml` refusé** : le service `frontend` y était abîmé (`--port 8000` à la place de `8080`, `build`, `ports` et `environment` manquants). Refait en modifications ciblées.
+- **`find /` refusé** : l'agent cherchait les fichiers du TP parce que mon prompt ne donnait pas leur chemin. Mon prompt était en cause.
+- **Plans corrigés avant exécution** : `float` gardé pour `tarif_jour` (refusé, `Decimal`), suppression de `PUT` (refusée), base temporaire pour comparer les schémas (refusée).
+- **Erreurs de manipulation** : prompt collé dans le terminal `zsh` au lieu de Claude Code, `ROLLBACK;` ignoré par `psql` parce que tapé sur la ligne d'un `\d`, commandes `docker` collées dans `psql`.
+
+## Écarts avec l'énoncé
+- `Numeric(10, 2)` au lieu de `(8, 2)` (fidèle à mon schéma de la séance 3), `Integer` au lieu de `BigInteger`.
+- `postgres:16` (modèle du cours 2) alors que `PRESENTATION.md` dit 17.
+- Six routes pour `items` au lieu de cinq (j'ai gardé `PUT`).
+- `03-schema-v2.sql` (avis, tags, `EXCLUDE` de non-chevauchement) non traduit : la base ne protège plus contre deux réservations qui se chevauchent.
+- Mes 79 tests de la séance 2 non rebranchés : 7 passed, 72 errors.
+
+## Prédiction contre réel
+- 3bis : mes trois réponses étaient justes.
+- N+1 : j'avais prédit 23 requêtes, la mesure donne 22 (deux items du même propriétaire, déjà chargé dans la session).
+
+## Mon avis
+- Ce qui m'a le plus appris, c'est de voir les choses se produire : la migration de renommage qui échoue sur `NOT NULL` (ce qui m'a protégé), le N+1 sans aucune boucle dans mon code, et `migrate` en `Exited (1)` avec `backend` en `Created` quand je casse une migration.
+- Ce que je ferais autrement : toujours donner les chemins complets dans mes prompts.
+- Limites que je connais : `owner_id` et `borrower_id` inexistants donnent une 500, `owner_id=1` et `borrower_id=1` sont en dur dans le frontend en attendant la séance 5.
