@@ -1,0 +1,51 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
+
+from app.api.deps import DbSession
+from app.core.config import settings
+from app.core.security import create_access_token
+from app.models.user import User
+from app.repositories.user import UserRepository
+from app.schemas.user import TokenRead, UserCreate, UserRead
+from app.services.auth import AuthService
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def get_auth_service(db: DbSession) -> AuthService:
+    return AuthService(UserRepository(db))
+
+
+Service = Annotated[AuthService, Depends(get_auth_service)]
+
+
+@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+def register(payload: UserCreate, service: Service) -> User:
+    return service.register(
+        email=payload.email,
+        password=payload.password,
+        display_name=payload.display_name,
+    )
+
+
+@router.post("/login", response_model=TokenRead)
+def login(
+    form: Annotated[OAuth2PasswordRequestForm, Depends()], service: Service
+) -> TokenRead:
+    # Le champ OAuth2 « username » porte l'email.
+    user = service.authenticate(email=form.username, password=form.password)
+    if user is None:
+        # Même message pour un email inconnu et un mauvais mot de passe : pas d'oracle
+        # permettant d'énumérer les comptes. Le router seul connaît HTTP et ses en-têtes.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Email ou mot de passe incorrect",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return TokenRead(
+        access_token=create_access_token(user.id),
+        token_type="bearer",
+        expires_in=settings.jwt_expire_minutes * 60,
+    )
