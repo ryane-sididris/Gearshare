@@ -31,7 +31,7 @@ def render_item_detail(
     # La page est publique. Sans cookie, on n'appelle pas GET /reservations (réservé aux
     # utilisateurs connectés) : un visiteur voit l'item et un lien vers la connexion.
     connecte = token is not None
-    reservations = api_client.list_reservations(item_id, token=token) if connecte else []
+    reservations = api_client.list_reservations(token, item_id) if connecte else []
     return templates.TemplateResponse(
         request,
         "items/detail.html",

@@ -83,20 +83,18 @@ class ApiClient:
 
     def create_item(
         self,
-        owner_id: int,
+        token: str | None,
         titre: str,
         description: str | None,
         tarif_jour: float,
         disponible: bool,
-        *,
-        token: str | None = None,
     ) -> dict[str, Any]:
+        # Pas d'owner_id : le propriétaire est l'utilisateur du jeton, déduit par le backend.
         return self._send(
             "POST",
             "/items",
             token=token,
             json={
-                "owner_id": owner_id,
                 "titre": titre,
                 "description": description,
                 "tarif_jour": tarif_jour,
@@ -105,7 +103,7 @@ class ApiClient:
         )
 
     def list_reservations(
-        self, item_id: int, limit: int = 100, *, token: str | None = None
+        self, token: str | None, item_id: int, limit: int = 100
     ) -> list[dict[str, Any]]:
         # limit=100 : maximum accepté par le backend (20 par défaut tronquerait la liste).
         return self._send(
@@ -116,28 +114,23 @@ class ApiClient:
         )
 
     def create_reservation(
-        self,
-        item_id: int,
-        borrower_id: int,
-        date_debut: date,
-        date_fin: date,
-        *,
-        token: str | None = None,
+        self, token: str | None, item_id: int, date_debut: date, date_fin: date
     ) -> dict[str, Any]:
+        # Pas de borrower_id : l'emprunteur est l'utilisateur du jeton. Un token à None est
+        # accepté : le backend répond 401, le frontend n'a pas à le deviner.
         return self._send(
             "POST",
             "/reservations",
             token=token,
             json={
                 "item_id": item_id,
-                "borrower_id": borrower_id,
                 "date_debut": date_debut.isoformat(),
                 "date_fin": date_fin.isoformat(),
             },
         )
 
     def annuler_reservation(
-        self, reservation_id: int, *, token: str | None = None
+        self, token: str | None, reservation_id: int
     ) -> dict[str, Any]:
         return self._send(
             "PATCH",

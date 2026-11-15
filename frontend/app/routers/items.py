@@ -27,6 +27,7 @@ def new_item_page(request: Request) -> HTMLResponse:
 @router.post("/items")
 def create_item_page(
     request: Request,
+    token: Token,
     titre: Annotated[str, Form()],
     tarif_jour: Annotated[float, Form()],
     description: Annotated[str, Form()] = "",
@@ -35,9 +36,7 @@ def create_item_page(
 ) -> Response:
     try:
         item = api_client.create_item(
-            # TODO séance 5 : le propriétaire sera l'utilisateur connecté, déduit du jeton
-            # par le backend ; ce champ disparaîtra d'ici.
-            owner_id=1,
+            token,
             titre=titre,
             description=description or None,  # champ vide = pas de description
             tarif_jour=tarif_jour,
