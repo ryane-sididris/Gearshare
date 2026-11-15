@@ -44,9 +44,13 @@ class ApiClient:
     def __init__(self, base_url: str, timeout: float = 10) -> None:
         self._http = httpx.Client(base_url=base_url, timeout=timeout)
 
-    def _send(self, method: str, url: str, **kwargs: Any) -> Any:
+    def _send(self, method: str, url: str, *, token: str | None = None, **kwargs: Any) -> Any:
+        # Le jeton appartient à la requête du navigateur, jamais à l'instance : `api_client`
+        # est partagé par tous les utilisateurs, un jeton rangé ici partirait avec la requête
+        # suivante, quel qu'en soit l'auteur.
+        headers = {"Authorization": f"Bearer {token}"} if token else None
         try:
-            response = self._http.request(method, url, **kwargs)
+            response = self._http.request(method, url, headers=headers, **kwargs)
         except httpx.RequestError as exc:
             raise ApiError(503, "Le service est momentanément indisponible.") from exc
         if response.is_error:
@@ -58,6 +62,18 @@ class ApiClient:
                 detail = body.get("detail") if isinstance(body, dict) else body
             raise ApiError(response.status_code, detail)
         return response.json() if response.content else None
+
+    def login(self, email: str, password: str) -> dict[str, Any]:
+        # Formulaire OAuth2 : `data=` (encodé comme un formulaire), pas `json=` ;
+        # le champ « username » porte l'email.
+        return self._send("POST", "/auth/login", data={"username": email, "password": password})
+
+    def register(self, email: str, password: str, display_name: str) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            "/auth/register",
+            json={"email": email, "password": password, "display_name": display_name},
+        )
 
     def list_items(self, limit: int = 20) -> list[dict[str, Any]]:
         return self._send("GET", "/items", params={"limit": limit})
@@ -72,10 +88,13 @@ class ApiClient:
         description: str | None,
         tarif_jour: float,
         disponible: bool,
+        *,
+        token: str | None = None,
     ) -> dict[str, Any]:
         return self._send(
             "POST",
             "/items",
+            token=token,
             json={
                 "owner_id": owner_id,
                 "titre": titre,
@@ -85,18 +104,30 @@ class ApiClient:
             },
         )
 
-    def list_reservations(self, item_id: int, limit: int = 100) -> list[dict[str, Any]]:
+    def list_reservations(
+        self, item_id: int, limit: int = 100, *, token: str | None = None
+    ) -> list[dict[str, Any]]:
         # limit=100 : maximum accepté par le backend (20 par défaut tronquerait la liste).
         return self._send(
-            "GET", "/reservations", params={"item_id": item_id, "limit": limit}
+            "GET",
+            "/reservations",
+            token=token,
+            params={"item_id": item_id, "limit": limit},
         )
 
     def create_reservation(
-        self, item_id: int, borrower_id: int, date_debut: date, date_fin: date
+        self,
+        item_id: int,
+        borrower_id: int,
+        date_debut: date,
+        date_fin: date,
+        *,
+        token: str | None = None,
     ) -> dict[str, Any]:
         return self._send(
             "POST",
             "/reservations",
+            token=token,
             json={
                 "item_id": item_id,
                 "borrower_id": borrower_id,
@@ -105,9 +136,14 @@ class ApiClient:
             },
         )
 
-    def annuler_reservation(self, reservation_id: int) -> dict[str, Any]:
+    def annuler_reservation(
+        self, reservation_id: int, *, token: str | None = None
+    ) -> dict[str, Any]:
         return self._send(
-            "PATCH", f"/reservations/{reservation_id}", json={"statut": "annulee"}
+            "PATCH",
+            f"/reservations/{reservation_id}",
+            token=token,
+            json={"statut": "annulee"},
         )
 
 

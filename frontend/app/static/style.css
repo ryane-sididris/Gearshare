@@ -59,3 +59,22 @@ button {
 .alerte        { padding: 0.75rem; border-radius: 4px; }
 .alerte-erreur { background: #fee2e2; color: #991b1b; }
 .alerte-succes { background: #dcfce7; color: #166534; }
+
+/* Zone de connexion, à droite de la barre de navigation. */
+.nav-droite {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-left: auto;
+}
+
+nav form {
+  display: block;
+  max-width: none;
+}
+
+nav button {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid white;
+  background: transparent;
+}

@@ -16,6 +16,7 @@ def render_item_detail(
     request: Request,
     item_id: int,
     *,
+    token: str | None = None,
     erreurs: list[str] | None = None,
     saisie: dict | None = None,
     ok: str | None = None,
@@ -27,12 +28,16 @@ def render_item_detail(
     réaffichent la page en cas d'erreur (422, 409).
     """
     item = api_client.get_item(item_id)
-    reservations = api_client.list_reservations(item_id)
+    # La page est publique. Sans cookie, on n'appelle pas GET /reservations (réservé aux
+    # utilisateurs connectés) : un visiteur voit l'item et un lien vers la connexion.
+    connecte = token is not None
+    reservations = api_client.list_reservations(item_id, token=token) if connecte else []
     return templates.TemplateResponse(
         request,
         "items/detail.html",
         {
             "item": item,
+            "connecte": connecte,
             "reservations": reservations,
             "erreurs": erreurs,
             "saisie": saisie,

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api_client import ApiError, api_client
+from app.auth import Token
 from app.pages import render_item_detail
 from app.templating import templates
 
@@ -64,6 +65,6 @@ def create_item_page(
 
 @router.get("/items/{item_id}", response_class=HTMLResponse)
 def item_detail_page(
-    request: Request, item_id: int, ok: str | None = None
+    request: Request, item_id: int, token: Token, ok: str | None = None
 ) -> HTMLResponse:
-    return render_item_detail(request, item_id, ok=ok)
+    return render_item_detail(request, item_id, token=token, ok=ok)
