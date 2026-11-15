@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 
-from app.api.deps import DbSession
+from app.api.deps import CurrentUser, DbSession
 from app.models.item import Item
 from app.repositories.item import ItemRepository
 from app.schemas.item import ItemCreate, ItemRead, ItemUpdate
@@ -31,8 +31,10 @@ def list_items(
 
 
 @router.post("", response_model=ItemRead, status_code=status.HTTP_201_CREATED)
-def create_item(payload: ItemCreate, service: Service) -> Item:
-    return service.create(payload)
+def create_item(
+    payload: ItemCreate, service: Service, current_user: CurrentUser
+) -> Item:
+    return service.create(payload, owner_id=current_user.id)
 
 
 @router.get("/{item_id}", response_model=ItemRead)
@@ -41,17 +43,31 @@ def get_item(item_id: ItemId, service: Service) -> Item:
 
 
 @router.put("/{item_id}", response_model=ItemRead)
-def replace_item(item_id: ItemId, payload: ItemCreate, service: Service) -> Item:
-    return service.replace(item_id, payload)
+def replace_item(
+    item_id: ItemId,
+    payload: ItemCreate,
+    service: Service,
+    current_user: CurrentUser,
+) -> Item:
+    return service.replace(item_id, payload, current_user_id=current_user.id)
 
 
 @router.patch("/{item_id}", response_model=ItemRead)
-def update_item(item_id: ItemId, payload: ItemUpdate, service: Service) -> Item:
-    return service.update(item_id, payload)
+def update_item(
+    item_id: ItemId,
+    payload: ItemUpdate,
+    service: Service,
+    current_user: CurrentUser,
+) -> Item:
+    return service.update(item_id, payload, current_user_id=current_user.id)
 
 
 @router.delete(
     "/{item_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response
 )
-def delete_item(item_id: ItemId, service: Service) -> None:
-    service.delete(item_id)
+def delete_item(
+    item_id: ItemId,
+    service: Service,
+    current_user: CurrentUser,
+) -> None:
+    service.delete(item_id, current_user_id=current_user.id)

@@ -1,4 +1,4 @@
-from app.core.exceptions import ConflitMetier, RessourceIntrouvable
+from app.core.exceptions import AccesRefuse, ConflitMetier, RessourceIntrouvable
 from app.models.reservation import Reservation
 from app.repositories.item import ItemRepository
 from app.repositories.reservation import ReservationRepository
@@ -23,7 +23,7 @@ class ReservationService:
     ) -> list[Reservation]:
         return self.reservations.list(skip=skip, limit=limit, item_id=item_id)
 
-    def create(self, payload: ReservationCreate) -> Reservation:
+    def create(self, payload: ReservationCreate, *, borrower_id: int) -> Reservation:
         item = self.items.get(payload.item_id)
         if item is None:
             raise RessourceIntrouvable(f"Item {payload.item_id} introuvable")
@@ -34,12 +34,23 @@ class ReservationService:
         ):
             raise ConflitMetier("Ce créneau est déjà réservé pour cet item")
         return self.reservations.add(
-            Reservation(**payload.model_dump(), statut="active")
+            Reservation(
+                **payload.model_dump(), borrower_id=borrower_id, statut="active"
+            )
         )
 
-    def cancel(self, reservation_id: int) -> Reservation:
-        reservation = self.get(reservation_id)
-        if reservation.statut != "active":
+    def cancel(self, reservation_id: int, *, current_user_id: int) -> Reservation:
+        reservation = self.get(reservation_id)  # 404 d'abord
+        # Annulation permise à l'emprunteur ET au propriétaire de l'item : 403 sinon.
+        item = self.items.get(reservation.item_id)
+        est_emprunteur = reservation.borrower_id == current_user_id
+        est_proprietaire = item is not None and item.owner_id == current_user_id
+        if not (est_emprunteur or est_proprietaire):
+            raise AccesRefuse(
+                "Seuls l'emprunteur ou le propriétaire de l'item peuvent annuler "
+                "cette réservation"
+            )
+        if reservation.statut != "active":  # puis 409
             raise ConflitMetier(
                 f"Réservation {reservation_id} non annulable : statut « {reservation.statut} »"
             )

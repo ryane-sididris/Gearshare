@@ -24,48 +24,52 @@
   <li>Statut : {{ "Disponible" if item.disponible else "Indisponible" }}</li>
 </ul>
 
-<h2>Réservations</h2>
+{% if connecte %}
+  <h2>Réservations</h2>
 
-{% if reservations %}
-  <table>
-    <thead>
-      <tr><th>Du</th><th>Au</th><th>Statut</th><th></th></tr>
-    </thead>
-    <tbody>
-      {% for r in reservations %}
-        <tr>
-          <td>{{ r.date_debut }}</td>
-          <td>{{ r.date_fin }}</td>
-          <td>{{ {"active": "Active", "annulee": "Annulée", "terminee": "Terminée"}.get(r.statut, "Annulée") }}</td>
-          <td>
-            {% if r.statut == "active" %}
-              <form method="post" action="/reservations/{{ r.id }}">
-                <input type="hidden" name="item_id" value="{{ item.id }}">
-                <button type="submit">Annuler</button>
-              </form>
-            {% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  {% if reservations %}
+    <table>
+      <thead>
+        <tr><th>Du</th><th>Au</th><th>Statut</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in reservations %}
+          <tr>
+            <td>{{ r.date_debut }}</td>
+            <td>{{ r.date_fin }}</td>
+            <td>{{ {"active": "Active", "annulee": "Annulée", "terminee": "Terminée"}.get(r.statut, "Annulée") }}</td>
+            <td>
+              {% if r.statut == "active" %}
+                <form method="post" action="/reservations/{{ r.id }}">
+                  <input type="hidden" name="item_id" value="{{ item.id }}">
+                  <button type="submit">Annuler</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Aucune réservation.</p>
+  {% endif %}
+
+  <h2>Réserver</h2>
+
+  <form method="post" action="/items/{{ item.id }}/reservations">
+    <label for="date_debut">Du</label>
+    <input type="date" id="date_debut" name="date_debut"
+           value="{{ saisie.date_debut if saisie else '' }}" required>
+
+    <label for="date_fin">Au</label>
+    <input type="date" id="date_fin" name="date_fin"
+           value="{{ saisie.date_fin if saisie else '' }}" required>
+
+    <button type="submit">Réserver</button>
+  </form>
 {% else %}
-  <p>Aucune réservation.</p>
+  <p><a href="/connexion?suivant=/items/{{ item.id }}">Connectez-vous pour réserver</a>.</p>
 {% endif %}
-
-<h2>Réserver</h2>
-
-<form method="post" action="/items/{{ item.id }}/reservations">
-  <label for="date_debut">Du</label>
-  <input type="date" id="date_debut" name="date_debut"
-         value="{{ saisie.date_debut if saisie else '' }}" required>
-
-  <label for="date_fin">Au</label>
-  <input type="date" id="date_fin" name="date_fin"
-         value="{{ saisie.date_fin if saisie else '' }}" required>
-
-  <button type="submit">Réserver</button>
-</form>
 
 <p><a href="/items">← Retour à la liste</a></p>
 {% endblock %}

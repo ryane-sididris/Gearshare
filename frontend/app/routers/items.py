@@ -4,6 +4,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api_client import ApiError, api_client
+from app.auth import Token
 from app.pages import render_item_detail
 from app.templating import templates
 
@@ -26,6 +27,7 @@ def new_item_page(request: Request) -> HTMLResponse:
 @router.post("/items")
 def create_item_page(
     request: Request,
+    token: Token,
     titre: Annotated[str, Form()],
     tarif_jour: Annotated[float, Form()],
     description: Annotated[str, Form()] = "",
@@ -34,9 +36,7 @@ def create_item_page(
 ) -> Response:
     try:
         item = api_client.create_item(
-            # TODO séance 5 : le propriétaire sera l'utilisateur connecté, déduit du jeton
-            # par le backend ; ce champ disparaîtra d'ici.
-            owner_id=1,
+            token,
             titre=titre,
             description=description or None,  # champ vide = pas de description
             tarif_jour=tarif_jour,
@@ -64,6 +64,6 @@ def create_item_page(
 
 @router.get("/items/{item_id}", response_class=HTMLResponse)
 def item_detail_page(
-    request: Request, item_id: int, ok: str | None = None
+    request: Request, item_id: int, token: Token, ok: str | None = None
 ) -> HTMLResponse:
-    return render_item_detail(request, item_id, ok=ok)
+    return render_item_detail(request, item_id, token=token, ok=ok)

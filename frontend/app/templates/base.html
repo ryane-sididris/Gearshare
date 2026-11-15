@@ -11,6 +11,17 @@
     <nav>
       <a href="/" class="logo">GearShare</a>
       <a href="/items">Objets</a>
+      <span class="nav-droite">
+        {# Affichage seulement : un cookie présent ne prouve pas que le jeton est valide. #}
+        {% if request.cookies.get("access_token") %}
+          <form method="post" action="/deconnexion">
+            <button type="submit">Se déconnecter</button>
+          </form>
+        {% else %}
+          <a href="/connexion">Se connecter</a>
+          <a href="/inscription">S'inscrire</a>
+        {% endif %}
+      </span>
     </nav>
   </header>
   <main>

@@ -2,14 +2,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
-from app.api.deps import DbSession
+from app.api.deps import CurrentUser, DbSession, get_current_user
 from app.models.reservation import Reservation
 from app.repositories.item import ItemRepository
 from app.repositories.reservation import ReservationRepository
 from app.schemas.reservation import ReservationCreate, ReservationRead, ReservationUpdate
 from app.services.reservation import ReservationService
 
-router = APIRouter(prefix="/reservations", tags=["reservations"])
+# Toutes les routes de réservation exigent un utilisateur connecté.
+router = APIRouter(
+    prefix="/reservations",
+    tags=["reservations"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 def get_reservation_service(db: DbSession) -> ReservationService:
@@ -21,8 +26,10 @@ ReservationId = Annotated[int, Path(ge=1)]
 
 
 @router.post("", response_model=ReservationRead, status_code=status.HTTP_201_CREATED)
-def create_reservation(payload: ReservationCreate, service: Service) -> Reservation:
-    return service.create(payload)
+def create_reservation(
+    payload: ReservationCreate, service: Service, current_user: CurrentUser
+) -> Reservation:
+    return service.create(payload, borrower_id=current_user.id)
 
 
 @router.get("", response_model=list[ReservationRead])
@@ -45,5 +52,6 @@ def update_reservation(
     reservation_id: ReservationId,
     payload: ReservationUpdate,  # validé par le schéma : seule la valeur "annulee" passe
     service: Service,
+    current_user: CurrentUser,
 ) -> Reservation:
-    return service.cancel(reservation_id)
+    return service.cancel(reservation_id, current_user_id=current_user.id)
