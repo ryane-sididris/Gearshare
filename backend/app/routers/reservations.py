@@ -55,3 +55,10 @@ def update_reservation(
     current_user: CurrentUser,
 ) -> Reservation:
     return service.cancel(reservation_id, current_user_id=current_user.id)
+
+
+@router.post("/{reservation_id}/cloture", response_model=ReservationRead)
+def close_reservation(
+    reservation_id: ReservationId, service: Service, current_user: CurrentUser
+) -> Reservation:
+    return service.cloturer(reservation_id, current_user_id=current_user.id)

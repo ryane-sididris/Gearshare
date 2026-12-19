@@ -254,6 +254,7 @@ def test_me_renvoie_le_profil_de_l_appelant(
         ("post", "/reservations", {"item_id": 1, **DATES}),
         ("get", "/reservations/{reservation}", None),
         ("patch", "/reservations/{reservation}", ANNULATION),
+        ("post", "/reservations/{reservation}/cloture", None),
         ("get", "/auth/me", None),
     ],
 )
