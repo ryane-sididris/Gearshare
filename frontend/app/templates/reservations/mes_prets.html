@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}Mes prêts — GearShare{% endblock %}
+
+{# Consultation seule : les actions se font sur la page de l'annonce. L'ordre est celui de l'API. #}
+{% macro tableau(lignes) %}
+  <table>
+    <thead>
+      <tr><th>Annonce</th><th>Du</th><th>Au</th><th>Statut</th><th>Avis</th></tr>
+    </thead>
+    <tbody>
+      {% for r in lignes %}
+        <tr>
+          <td><a href="/items/{{ r.item_id }}">{{ r.item_titre }}</a></td>
+          <td>{{ r.date_debut }}</td>
+          <td>{{ r.date_fin }}</td>
+          <td>{{ {"active": "Active", "annulee": "Annulée", "terminee": "Terminée"}.get(r.statut, "Annulée") }}</td>
+          <td>{% if r.statut == "terminee" %}{{ "Avis laissé" if r.a_un_avis else "Aucun avis" }}{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+
+{% block content %}
+<h1>Mes prêts</h1>
+
+<section id="emprunts">
+  <h2>Mes emprunts</h2>
+  {% if emprunts %}
+    {{ tableau(emprunts) }}
+  {% else %}
+    <p>Vous n'avez encore rien emprunté.</p>
+  {% endif %}
+</section>
+
+<section id="prets">
+  <h2>Prêts de mon matériel</h2>
+  {% if prets %}
+    {{ tableau(prets) }}
+  {% else %}
+    <p>Votre matériel n'a encore jamais été prêté.</p>
+  {% endif %}
+</section>
+{% endblock %}

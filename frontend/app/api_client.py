@@ -116,6 +116,9 @@ class ApiClient:
             params={"item_id": item_id, "limit": limit},
         )
 
+    def mes_prets(self, token: str | None) -> dict[str, list[dict[str, Any]]]:
+        return self._send("GET", "/reservations/mes-prets", token=token)
+
     def create_reservation(
         self, token: str | None, item_id: int, date_debut: date, date_fin: date
     ) -> dict[str, Any]:
