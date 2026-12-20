@@ -45,6 +45,12 @@
                   <button type="submit">Annuler</button>
                 </form>
               {% endif %}
+              {% if r.statut == "active" and moi.id == item.owner.id %}
+                <form method="post" action="/reservations/{{ r.id }}/cloture">
+                  <input type="hidden" name="item_id" value="{{ item.id }}">
+                  <button type="submit">Clôturer</button>
+                </form>
+              {% endif %}
             </td>
           </tr>
         {% endfor %}
