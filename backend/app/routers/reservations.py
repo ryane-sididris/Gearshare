@@ -3,10 +3,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, status
 
 from app.api.deps import CurrentUser, DbSession, get_current_user
+from app.models.avis import Avis
 from app.models.reservation import Reservation
+from app.repositories.avis import AvisRepository
 from app.repositories.item import ItemRepository
 from app.repositories.reservation import ReservationRepository
+from app.schemas.avis import AvisCreate, AvisRead
 from app.schemas.reservation import ReservationCreate, ReservationRead, ReservationUpdate
+from app.services.avis import AvisService
 from app.services.reservation import ReservationService
 
 # Toutes les routes de réservation exigent un utilisateur connecté.
@@ -21,7 +25,14 @@ def get_reservation_service(db: DbSession) -> ReservationService:
     return ReservationService(ReservationRepository(db), ItemRepository(db))
 
 
+def get_avis_service(db: DbSession) -> AvisService:
+    return AvisService(
+        AvisRepository(db), ReservationRepository(db), ItemRepository(db)
+    )
+
+
 Service = Annotated[ReservationService, Depends(get_reservation_service)]
+ServiceAvis = Annotated[AvisService, Depends(get_avis_service)]
 ReservationId = Annotated[int, Path(ge=1)]
 
 
@@ -62,3 +73,17 @@ def close_reservation(
     reservation_id: ReservationId, service: Service, current_user: CurrentUser
 ) -> Reservation:
     return service.cloturer(reservation_id, current_user_id=current_user.id)
+
+
+@router.post(
+    "/{reservation_id}/avis",
+    response_model=AvisRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_avis(
+    reservation_id: ReservationId,
+    payload: AvisCreate,
+    service: ServiceAvis,
+    current_user: CurrentUser,
+) -> Avis:
+    return service.creer(reservation_id, payload, current_user_id=current_user.id)

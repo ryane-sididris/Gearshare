@@ -142,7 +142,7 @@ def test_un_refus_ne_modifie_rien(
     # L'item existe toujours, strictement inchangé.
     relu = identites["anonyme"].get(f"/items/{item_velo['id']}")
     assert relu.status_code == 200
-    assert relu.json() == item_velo
+    assert relu.json() == {**item_velo, "nb_avis": 0, "note_moyenne": None}
 
 
 # --- /reservations : authentifié, l'emprunteur vient du jeton ----------------
@@ -255,6 +255,7 @@ def test_me_renvoie_le_profil_de_l_appelant(
         ("get", "/reservations/{reservation}", None),
         ("patch", "/reservations/{reservation}", ANNULATION),
         ("post", "/reservations/{reservation}/cloture", None),
+        ("post", "/reservations/{reservation}/avis", {"note": 4}),
         ("get", "/auth/me", None),
     ],
 )

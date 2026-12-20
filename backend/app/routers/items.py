@@ -4,8 +4,11 @@ from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from app.api.deps import CurrentUser, DbSession
 from app.models.item import Item
+from app.repositories.avis import AvisRepository
 from app.repositories.item import ItemRepository
-from app.schemas.item import ItemCreate, ItemRead, ItemUpdate
+from app.repositories.reservation import ReservationRepository
+from app.schemas.item import ItemCreate, ItemDetailRead, ItemRead, ItemUpdate
+from app.services.avis import AvisService
 from app.services.item import ItemService
 
 router = APIRouter(prefix="/items", tags=["items"])
@@ -15,7 +18,14 @@ def get_item_service(db: DbSession) -> ItemService:
     return ItemService(ItemRepository(db))
 
 
+def get_avis_service(db: DbSession) -> AvisService:
+    return AvisService(
+        AvisRepository(db), ReservationRepository(db), ItemRepository(db)
+    )
+
+
 Service = Annotated[ItemService, Depends(get_item_service)]
+ServiceAvis = Annotated[AvisService, Depends(get_avis_service)]
 ItemId = Annotated[int, Path(ge=1)]
 
 
@@ -37,9 +47,17 @@ def create_item(
     return service.create(payload, owner_id=current_user.id)
 
 
-@router.get("/{item_id}", response_model=ItemRead)
-def get_item(item_id: ItemId, service: Service) -> Item:
-    return service.get(item_id)
+@router.get("/{item_id}", response_model=ItemDetailRead)
+def get_item(
+    item_id: ItemId, service: Service, service_avis: ServiceAvis
+) -> ItemDetailRead:
+    item = service.get(item_id)  # 404 d'abord
+    nb_avis, note_moyenne = service_avis.resume_annonce(item_id)
+    return ItemDetailRead(
+        **ItemRead.model_validate(item).model_dump(),
+        nb_avis=nb_avis,
+        note_moyenne=note_moyenne,
+    )
 
 
 @router.put("/{item_id}", response_model=ItemRead)

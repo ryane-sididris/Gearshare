@@ -43,7 +43,7 @@ def test_item_cree_est_relisible_par_get(client: TestClient, item_velo: dict[str
     response = client.get(f"/items/{item_velo['id']}")
 
     assert response.status_code == 200
-    assert response.json() == item_velo
+    assert response.json() == {**item_velo, "nb_avis": 0, "note_moyenne": None}
 
 
 @pytest.mark.parametrize(
