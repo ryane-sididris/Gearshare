@@ -9,6 +9,8 @@ from app.templating import templates
 MESSAGES_OK = {
     "reservation": "Votre réservation est enregistrée.",
     "annulation": "La réservation a été annulée.",
+    "cloture": "Le prêt est clôturé.",
+    "avis": "Votre avis est enregistré.",
 }
 
 
@@ -19,6 +21,7 @@ def render_item_detail(
     token: str | None = None,
     erreurs: list[str] | None = None,
     saisie: dict | None = None,
+    saisie_avis: dict | None = None,
     ok: str | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
@@ -32,15 +35,19 @@ def render_item_detail(
     # utilisateurs connectés) : un visiteur voit l'item et un lien vers la connexion.
     connecte = token is not None
     reservations = api_client.list_reservations(token, item_id) if connecte else []
+    # Sert à ne proposer une action qu'à la bonne personne ; le backend reste seul juge.
+    moi = api_client.get_me(token) if connecte else None
     return templates.TemplateResponse(
         request,
         "items/detail.html",
         {
             "item": item,
             "connecte": connecte,
+            "moi": moi,
             "reservations": reservations,
             "erreurs": erreurs,
             "saisie": saisie,
+            "saisie_avis": saisie_avis,
             "message_ok": MESSAGES_OK.get(ok) if ok else None,
         },
         status_code=status_code,

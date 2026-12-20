@@ -56,3 +56,19 @@ class ReservationService:
             )
         reservation.statut = "annulee"
         return self.reservations.add(reservation)
+
+    def cloturer(self, reservation_id: int, *, current_user_id: int) -> Reservation:
+        reservation = self.get(reservation_id)  # 404 d'abord
+        # Clôture réservée au propriétaire de l'item (l'emprunteur ne peut pas) : 403 sinon.
+        item = self.items.get(reservation.item_id)
+        if item is None or item.owner_id != current_user_id:
+            raise AccesRefuse(
+                "Seul le propriétaire de l'item peut clôturer cette réservation"
+            )
+        if reservation.statut != "active":  # puis 409
+            raise ConflitMetier(
+                f"Réservation {reservation_id} non clôturable : statut « {reservation.statut} »"
+            )
+        # Aucun contrôle sur les dates : un matériel peut être rendu en avance.
+        reservation.statut = "terminee"
+        return self.reservations.add(reservation)

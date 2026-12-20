@@ -2,8 +2,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
-from app.models import User
+from app.models import Avis, Reservation, User
 
 DATES_VALIDES: dict[str, Any] = {"date_debut": "2026-09-01", "date_fin": "2026-09-05"}
 # Pour les cas de validation pure : le 422 sort du schéma, avant que l'item soit cherché.
@@ -43,6 +44,27 @@ def test_creer_reservation_valide_renvoie_201_et_statut_active(
         "date_debut": "2026-09-01",
         "date_fin": "2026-09-05",
         "statut": "active",
+        "a_un_avis": False,
+    }
+
+
+def test_reservation_avec_avis_est_signalee(
+    client_bob: TestClient, item_velo: dict[str, Any], db: Session
+) -> None:
+    notee = creer_reservation(client_bob, item_velo["id"])
+    sans_avis = creer_reservation(
+        client_bob, item_velo["id"], date_debut="2026-10-01", date_fin="2026-10-05"
+    )
+    db.add(Avis(reservation=db.get(Reservation, notee["id"]), note=4))
+    db.flush()
+
+    relue = client_bob.get(f"/reservations/{notee['id']}")
+    liste = client_bob.get("/reservations")
+
+    assert relue.json()["a_un_avis"] is True
+    assert {r["id"]: r["a_un_avis"] for r in liste.json()} == {
+        notee["id"]: True,
+        sans_avis["id"]: False,
     }
 
 

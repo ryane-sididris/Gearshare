@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base
 
 if TYPE_CHECKING:
+    from app.models.avis import Avis
     from app.models.item import Item
     from app.models.user import User
 
@@ -37,3 +38,14 @@ class Reservation(Base):
 
     item: Mapped["Item"] = relationship(back_populates="reservations")
     borrower: Mapped["User"] = relationship(back_populates="reservations")
+    # Un à un. ON DELETE CASCADE côté base ; la cascade évite que l'ORM mette reservation_id à NULL.
+    avis: Mapped["Avis | None"] = relationship(
+        back_populates="reservation",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+    )
+
+    @property
+    def a_un_avis(self) -> bool:
+        return self.avis is not None

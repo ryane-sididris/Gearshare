@@ -24,6 +24,12 @@
   <li>Statut : {{ "Disponible" if item.disponible else "Indisponible" }}</li>
 </ul>
 
+{% if item.nb_avis %}
+  <p>Note : {{ item.note_moyenne }} / 5 ({{ item.nb_avis }} avis)</p>
+{% else %}
+  <p>Pas encore d'avis.</p>
+{% endif %}
+
 {% if connecte %}
   <h2>Réservations</h2>
 
@@ -43,6 +49,31 @@
                 <form method="post" action="/reservations/{{ r.id }}">
                   <input type="hidden" name="item_id" value="{{ item.id }}">
                   <button type="submit">Annuler</button>
+                </form>
+              {% endif %}
+              {% if r.statut == "active" and moi.id == item.owner.id %}
+                <form method="post" action="/reservations/{{ r.id }}/cloture">
+                  <input type="hidden" name="item_id" value="{{ item.id }}">
+                  <button type="submit">Clôturer</button>
+                </form>
+              {% endif %}
+              {% if r.statut == "terminee" and r.borrower_id == moi.id
+                    and moi.id != item.owner.id and not r.a_un_avis %}
+                {# La saisie refusée ne revient que dans le formulaire dont elle vient. #}
+                {% set avis = saisie_avis if saisie_avis and saisie_avis.reservation_id == r.id else none %}
+                <form method="post" action="/reservations/{{ r.id }}/avis">
+                  <input type="hidden" name="item_id" value="{{ item.id }}">
+                  <label for="note-{{ r.id }}">Note</label>
+                  <select id="note-{{ r.id }}" name="note" required>
+                    <option value="">Choisir</option>
+                    {% for n in range(1, 6) %}
+                      <option value="{{ n }}" {{ "selected" if avis and avis.note == n }}>{{ n }}</option>
+                    {% endfor %}
+                  </select>
+                  <label for="commentaire-{{ r.id }}">Commentaire (facultatif)</label>
+                  <textarea id="commentaire-{{ r.id }}" name="commentaire"
+                            maxlength="1000">{{ avis.commentaire if avis else "" }}</textarea>
+                  <button type="submit">Envoyer mon avis</button>
                 </form>
               {% endif %}
             </td>

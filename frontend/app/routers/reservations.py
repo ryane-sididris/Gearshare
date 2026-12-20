@@ -10,7 +10,12 @@ from app.pages import render_item_detail
 
 router = APIRouter()
 
-MESSAGE_DEJA_ANNULEE = "Cette réservation est déjà annulée."
+MESSAGE_NON_ANNULABLE = (
+    "Cette réservation n'est plus active : elle ne peut pas être annulée."
+)
+MESSAGE_NON_CLOTURABLE = (
+    "Cette réservation n'est plus active : elle ne peut pas être clôturée."
+)
 
 
 @router.post("/items/{item_id}/reservations")
@@ -56,6 +61,57 @@ def annuler(
         if exc.status_code != 409:
             raise
         return render_item_detail(
-            request, item_id, token=token, erreurs=[MESSAGE_DEJA_ANNULEE], status_code=409
+            request, item_id, token=token, erreurs=[MESSAGE_NON_ANNULABLE], status_code=409
         )
     return RedirectResponse(f"/items/{item_id}?ok=annulation", status_code=303)
+
+
+@router.post("/reservations/{reservation_id}/cloture")
+def cloturer(
+    request: Request,
+    reservation_id: int,
+    item_id: Annotated[int, Form()],
+    token: Token,
+) -> Response:
+    try:
+        api_client.cloturer_reservation(token, reservation_id)
+    except ApiError as exc:
+        # 403 (pas le propriétaire) : page d'erreur lisible, gestionnaire global.
+        if exc.status_code != 409:
+            raise
+        return render_item_detail(
+            request, item_id, token=token, erreurs=[MESSAGE_NON_CLOTURABLE], status_code=409
+        )
+    return RedirectResponse(f"/items/{item_id}?ok=cloture", status_code=303)
+
+
+@router.post("/reservations/{reservation_id}/avis")
+def laisser_un_avis(
+    request: Request,
+    reservation_id: int,
+    item_id: Annotated[int, Form()],
+    token: Token,
+    note: Annotated[int | None, Form()] = None,
+    commentaire: Annotated[str, Form()] = "",
+) -> Response:
+    # Un navigateur envoie « \r\n » là où maxlength ne compte qu'un caractère.
+    commentaire = commentaire.replace("\r\n", "\n")
+    try:
+        api_client.creer_avis(token, reservation_id, note, commentaire)
+    except ApiError as exc:
+        # 422 : saisie invalide ; 409 : prêt non terminé ou déjà noté.
+        if exc.status_code not in (409, 422):
+            raise
+        return render_item_detail(
+            request,
+            item_id,
+            token=token,
+            erreurs=exc.messages(),
+            saisie_avis={
+                "reservation_id": reservation_id,
+                "note": note,
+                "commentaire": commentaire,
+            },
+            status_code=exc.status_code,
+        )
+    return RedirectResponse(f"/items/{item_id}?ok=avis", status_code=303)

@@ -75,6 +75,9 @@ class ApiClient:
             json={"email": email, "password": password, "display_name": display_name},
         )
 
+    def get_me(self, token: str) -> dict[str, Any]:
+        return self._send("GET", "/auth/me", token=token)
+
     def list_items(self, limit: int = 20) -> list[dict[str, Any]]:
         return self._send("GET", "/items", params={"limit": limit})
 
@@ -137,6 +140,22 @@ class ApiClient:
             f"/reservations/{reservation_id}",
             token=token,
             json={"statut": "annulee"},
+        )
+
+    def cloturer_reservation(
+        self, token: str | None, reservation_id: int
+    ) -> dict[str, Any]:
+        return self._send("POST", f"/reservations/{reservation_id}/cloture", token=token)
+
+    def creer_avis(
+        self, token: str | None, reservation_id: int, note: int | None, commentaire: str
+    ) -> dict[str, Any]:
+        # Saisie transmise telle quelle : le backend seul la juge.
+        return self._send(
+            "POST",
+            f"/reservations/{reservation_id}/avis",
+            token=token,
+            json={"note": note, "commentaire": commentaire},
         )
 
 
