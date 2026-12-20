@@ -329,5 +329,81 @@ Sécuriser l'application : comptes, JWT, propriété, tests et connexion côté 
 - Ce qui m'a le plus appris, c'est de voir la faille avant de la corriger (204 puis 403) et le jeton forgé avec un secret faible.
 - Ce que je ferais autrement : attendre que le backend soit prêt avant d'enchaîner une commande qui en dépend.
 
-### Pull request
-PR #7, fusionnée avec un commit de fusion (pas de squash).
+**Pull request :** PR #7, fusionnée avec un commit de fusion (pas de squash).
+
+# REVIEW — Séance 6
+
+Développer une feature avec un agent : outiller le dépôt, puis livrer les avis sur les prêts de la fiche jusqu'à la fusion. Branche `feature/avis`, PR #10. Les documents de la feature sont dans `docs/features/avis/` (`fiche.md`, `plan.md`).
+
+Même méthode qu'avant : Claude Code écrit, je valide chaque plan et je relis les diffs, un assistant (hors Claude Code) m'aide à décider et à relire. Les commits sont les miens.
+
+## Étape 0 : AGENTS.md
+**Prompt (résumé) :** proposer un `AGENTS.md` de 60 lignes au plus, tiré de mon code réel (stack, arborescence, commandes, conventions, interdits), et réduire `CLAUDE.md` à `@AGENTS.md`.
+
+**Ce que j'ai changé :** j'ai fait retirer la section « Traces » qu'il avait reprise de mon ancien `CLAUDE.md`. Je n'utilise plus Claude Code pour écrire `REVIEW.md`, et le fichier doit rester court. L'interdiction de `git commit` et `git push` reste dans les interdits. Résultat : 44 lignes.
+
+**Vérifié :** dans une conversation neuve, je lui ai demandé sans lire aucun fichier quelle commande lance les tests et ce qui lui est interdit. Il a tout donné et a précisé que ça venait d'`AGENTS.md` chargé par `CLAUDE.md`.
+
+**Pourquoi court :** il est chargé dans chaque conversation, donc chaque ligne coûte du contexte tout le temps. Une procédure qui sert rarement va dans un skill.
+
+## Étapes 1 et 2 : skill et agents
+- **Skill `fiche-feature`** : j'ai ajouté trois règles au point de départ du TP. Chaque user story a au moins un critère de refus, les critères ne citent ni route ni code HTTP, et la fiche reste en « brouillon » car c'est moi qui la valide. L'agent a proposé d'autres règles que j'ai gardées : un seul comportement par critère, rien d'inventé, ni plan ni code.
+- **Agents `planificateur` et `relecteur`** : en lecture seule (`Read, Grep, Glob`). Le relecteur a aussi `Bash`, limité par un filtre aux tests, à `git diff` contre `main` et à `git status`. J'ai accepté ces deux commandes git en plus des tests, sinon il ne voit pas le diff.
+- **Remarque de l'agent que j'ai gardée :** lancer les tests démarre aussi le service `migrate`, donc une migration de la branche est appliquée à la base de dev pendant la revue. Je l'ai accepté, puisqu'elle l'est de toute façon pendant l'implémentation.
+
+## Étape 3 : la fiche
+J'ai laissé le skill me poser ses questions par séries et j'ai répondu. Il a écrit trois user stories (clôturer un prêt, laisser un avis, voir la note d'une annonce). Après mes décisions, la fiche compte 39 critères.
+
+- **Prérequis trouvés :** il a relevé qu'aucun code ne passe une réservation à « terminée ». Honnêtement, je l'avais un peu aidé en répondant « je ne crois pas que ce soit possible ». Il a trouvé seul trois autres prérequis : le site ne sait pas qui est connecté, il doit savoir si une réservation a déjà un avis, et la métrique n'est pas mesurable avec les données actuelles.
+- **Erreur de l'agent corrigée :** il parlait de réservations « en attente » ou « acceptées ». Mon application n'a que trois statuts (active, annulée, terminée).
+- **Mes décisions :** moyenne sur la seule annonce (plus simple, l'avis porte autant sur le matériel que sur le prêteur, la moyenne par prêteur passe en V2), calculée à chaque consultation, clôture par une action dédiée, cascade gardée si l'annonce est supprimée (risque noté), avis refusé si l'emprunteur est aussi le propriétaire.
+
+## Étape 4 : le plan
+Le premier plan ne passait pas la checklist du TP sur deux points, et j'en ai profité pour régler trois autres choses :
+- Il commençait par une étape de mesure de la métrique, qui n'est pas du code de la feature. Elle est passée en « Hors plan ».
+- L'ordre n'allait pas de la base vers le frontend : le bouton du site arrivait avant la table des avis.
+- Deux avis envoyés en même temps donnaient une 500. Le service traduit maintenant l'erreur d'unicité en 409, avec un test.
+- Un commentaire fait d'espaces est traité comme vide.
+- La traçabilité donnait un nom de test à des critères vérifiés à la main. Ils indiquent maintenant « recette manuelle ».
+
+## Étape 5 : l'implémentation
+Huit étapes, une par commit, sauf les étapes 4 et 5 qui partagent un commit parce qu'elles touchent les mêmes fichiers.
+
+**Ce qui s'est mal passé :**
+- Au début de l'étape 1, l'agent modifiait les fichiers avec un script Python au lieu de son outil d'édition, donc je ne voyais pas les diffs. Je lui ai demandé d'utiliser l'outil d'édition pour la suite.
+- Sa commande de tests est restée bloquée 8 minutes. Ce n'était pas le code : Docker Desktop était figé, même `docker ps` ne répondait plus. Je l'ai forcé à quitter et relancé.
+- J'ai commité l'étape 1 avant que les tests aient tourné. Ils sont passés ensuite sans correction, mais l'ordre n'était pas le bon.
+- Le chemin des tests qu'on avait donné (`backend/tests/...`) était faux dans le conteneur, qui monte les tests dans `tests/`.
+
+**Ce que l'agent a bien fait :** il a généré la migration avec `--no-deps` pour ne pas l'appliquer avant ma relecture, et il a corrigé seul des tests qui annulaient la transaction entière (point de sauvegarde). La migration crée la table `avis` avec `UNIQUE` sur la réservation, `CHECK` sur la note et le commentaire, cinq contraintes nommées et un `downgrade`. Elle ne touche aucune table existante.
+
+## Étape 6 : la revue
+Le relecteur a travaillé dans une conversation neuve, pour ne pas hériter des angles morts de l'implémentation. Il n'a trouvé aucun défaut bloquant. Dans un premier passage, son filtre a refusé `pytest` et il a raisonné sans lancer les tests. Le second passage a bien exécuté les 221 tests.
+
+- **Corrigé :** l'ordre 403 avant 409 n'était pas testé (un tiers sur une réservation terminée ou active), le nettoyage du commentaire non plus, ni le champ en trop. Un message d'erreur était en anglais.
+- **Écarté :** la concurrence entre clôture et annulation (rare, à traiter avec un verrou), les fichiers hors plan (ce sont les livrables du TP 6), une fonction dupliquée et la documentation de la note dans `/docs` (cosmétique).
+
+**Mutations :**
+| Mutation | Tests au rouge |
+|---|---|
+| contrôle de l'emprunteur retiré | 2 (le tiers qui note) |
+| contrainte `UNIQUE` retirée | 1 (les deux avis simultanés) |
+| contrôle du propriétaire retiré dans la clôture | 3 (emprunteur et tiers qui clôturent) |
+
+Chaque mutation fait échouer au moins un test. Le test du second avis reste vert sans `UNIQUE`, parce que le service détecte le doublon avant la base. C'est le test des avis simultanés qui protège la contrainte.
+
+## Étape 7 : la recette
+Jouée dans le navigateur avec trois comptes (propriétaire, emprunteur, tiers) : bouton « Clôturer » pour le propriétaire seul, réservation affichée « Terminée », formulaire d'avis pour l'emprunteur seul, formulaire disparu après l'envoi, « Note : 4.0 / 5 (1 avis) » visible sans être connecté, commentaire affiché nulle part. 226 tests verts.
+
+## Limites que je connais
+- La note s'affiche « 4.0 » et pas « 4 ».
+- Le bouton « Annuler » reste affiché à tous les connectés (limite de la séance 5, le backend refuse un tiers).
+- Un prêteur peut effacer une mauvaise note en supprimant son annonce, ou ne pas clôturer un prêt qui s'est mal passé.
+- Je travaille seul : la PR n'a pas été relue par un coéquipier, seulement par l'agent relecteur puis par moi.
+
+## Mon avis
+- Ce qui m'a le plus servi, c'est de relire le plan avant de coder. Le premier plan avait deux erreurs que j'aurais retrouvées bien plus tard dans le code.
+- Le relecteur en contexte vierge a trouvé des tests manquants que l'agent qui avait écrit le code ne voyait pas.
+- Ce que je ferais autrement : vérifier que les tests ont vraiment tourné avant de commiter, et regarder Docker dès qu'une commande ne répond plus.
+
+**Pull request :** PR #10, fusionnée avec un commit de fusion (pas de squash).
