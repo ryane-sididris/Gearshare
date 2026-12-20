@@ -18,6 +18,14 @@ class ReservationService:
             raise RessourceIntrouvable(f"Réservation {reservation_id} introuvable")
         return reservation
 
+    # Avant `list`, qui masquerait l'annotation `list[...]`.
+    def mes_prets(self, *, current_user_id: int) -> dict[str, list[Reservation]]:
+        """Les emprunts de l'appelant et les prêts de son matériel."""
+        return {
+            "emprunts": self.reservations.list_par_emprunteur(current_user_id),
+            "prets": self.reservations.list_par_proprietaire(current_user_id),
+        }
+
     def list(
         self, *, skip: int = 0, limit: int = 20, item_id: int | None = None
     ) -> list[Reservation]:

@@ -251,6 +251,7 @@ def test_me_renvoie_le_profil_de_l_appelant(
         ("patch", "/items/{item}", {"titre": "Vélo pliant"}),
         ("delete", "/items/{item}", None),
         ("get", "/reservations", None),
+        ("get", "/reservations/mes-prets", None),
         ("post", "/reservations", {"item_id": 1, **DATES}),
         ("get", "/reservations/{reservation}", None),
         ("patch", "/reservations/{reservation}", ANNULATION),

@@ -9,7 +9,12 @@ from app.repositories.avis import AvisRepository
 from app.repositories.item import ItemRepository
 from app.repositories.reservation import ReservationRepository
 from app.schemas.avis import AvisCreate, AvisRead
-from app.schemas.reservation import ReservationCreate, ReservationRead, ReservationUpdate
+from app.schemas.reservation import (
+    MesPretsRead,
+    ReservationCreate,
+    ReservationRead,
+    ReservationUpdate,
+)
 from app.services.avis import AvisService
 from app.services.reservation import ReservationService
 
@@ -51,6 +56,14 @@ def list_reservations(
     limit: int = Query(default=20, ge=1, le=100),
 ) -> list[Reservation]:
     return service.list(skip=skip, limit=limit, item_id=item_id)
+
+
+# Avant /{reservation_id}, sinon « mes-prets » serait lu comme un identifiant (422).
+@router.get("/mes-prets", response_model=MesPretsRead)
+def list_mes_prets(
+    service: Service, current_user: CurrentUser
+) -> dict[str, list[Reservation]]:
+    return service.mes_prets(current_user_id=current_user.id)
 
 
 @router.get("/{reservation_id}", response_model=ReservationRead)
