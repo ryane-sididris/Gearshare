@@ -52,7 +52,9 @@ docker compose exec db psql -U gearshare -d gearshare -c "CREATE DATABASE gearsh
 | `docs/` | notes de la séance 4 : migrations, couches, chevauchement des réservations |
 | `REVIEW.md` | traces de ma méthode séance par séance : prompts, erreurs de l'agent, ce que j'ai corrigé |
 | `SPEC-reservations.md` | spécification écrite avant de faire générer les réservations |
-| `CLAUDE.md` | instructions données à l'agent |
+| `AGENTS.md` | instructions données à l'agent (`CLAUDE.md` ne fait que l'importer) |
+| `.claude/` | skill `fiche-feature` et agents `planificateur` et `relecteur` |
+| `docs/features/` | fiche et plan de chaque feature, avec `docs/templates/` |
 
 ## Comment j'ai travaillé
 
