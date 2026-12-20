@@ -407,3 +407,25 @@ Jouée dans le navigateur avec trois comptes (propriétaire, emprunteur, tiers) 
 - Ce que je ferais autrement : vérifier que les tests ont vraiment tourné avant de commiter, et regarder Docker dès qu'une commande ne répond plus.
 
 **Pull request :** PR #10, fusionnée avec un commit de fusion (pas de squash).
+
+## Deuxième feature : « Mes prêts »
+
+Même chemin que pour les avis, sur la branche `feature/historique`, PR #13. Fiche et plan dans `docs/features/mes-prets/`. Le sujet prévoit de « consulter son historique de prêts », et l'application ne le permettait pas : il fallait ouvrir chaque annonce.
+
+**Ce qui a été fait :** une page « Mes prêts » avec deux listes, mes emprunts et les prêts de mon matériel (titre de l'annonce, dates, statut, et pour un prêt terminé si un avis a été laissé). Consultation seule. Une route `GET /reservations/mes-prets` qui tire l'identité du jeton, sans migration. Cinq étapes, un commit chacune.
+
+**Fiche :** le skill a trouvé seul les prérequis (la réservation ne donnait pas le titre de l'annonce, n'était ni filtrée ni triée comme il fallait, et la liste était plafonnée à 100). Mes décisions : une seule route pour les deux listes, le titre fourni par l'API pour éviter un appel par annonce, aucun plafond, le statut suffit sans sous-groupes.
+
+**Plan :** j'ai fait retirer une étape qui ajoutait des tests au frontend (pytest, faux backend, changements du compose et du README). C'était un chantier à part, et les critères du site sont vérifiés par la recette, comme pour les avis. L'agent avait bien prévu de déclarer `/reservations/mes-prets` avant `/{reservation_id}`, sinon on obtient un 422.
+
+**Pendant l'implémentation :** l'agent a affiché « Aucun avis » sur des réservations actives, ce qui prêtait à confusion. Je lui ai fait afficher la mention seulement pour un prêt terminé, comme le dit la fiche. Il a aussi affirmé au départ que des corrections n'étaient pas commitées sur une autre branche, ce qui était faux : ma branche était propre, il s'appuyait sur un ancien contexte.
+
+**Revue :** rien sur le backend. Le test du tri à date égale pouvait rester vert sans le tri par id. Il a été renforcé, puis vérifié en retirant ce tri : 4 tests passent au rouge. Le relecteur a aussi signalé que son filtre de commandes avait laissé passer une commande préfixée par `cd`. C'est une faille de mon filtre, notée et pas corrigée.
+
+**Recette :** jouée avec trois comptes, tout conforme. 256 tests verts.
+
+**Erreur de manipulation :** en nettoyant le clone de vérification, j'ai supprimé le volume de ma base de dev (même piège qu'à la séance 3, un `down -v` dans le mauvais dossier). Ce n'étaient que des données d'essai, recréées par un script, mais je vérifie maintenant avec `pwd` avant tout `down -v`.
+
+**Clone neuf :** en vérifiant `main` depuis un clone propre, 191 tests étaient en erreur, parce que la base `gearshare_test` n'existait pas (je l'avais créée à la main à la séance 5). Corrigé par un script d'initialisation de PostgreSQL (PR #12). Depuis, un clone neuf passe tous les tests sans commande manuelle.
+
+**Pull request :** PR #13, fusionnée avec un commit de fusion (pas de squash).

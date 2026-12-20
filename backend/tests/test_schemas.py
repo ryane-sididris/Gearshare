@@ -3,8 +3,9 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
+from app.models import Item, Reservation
 from app.schemas.item import ItemCreate, ItemUpdate
-from app.schemas.reservation import ReservationCreate
+from app.schemas.reservation import PretRead, ReservationCreate
 
 # --- ReservationCreate ------------------------------------------------------
 
@@ -27,6 +28,31 @@ def test_dates_inversees_sont_refusees_par_le_schema() -> None:
 def test_dates_egales_sont_refusees_par_le_schema() -> None:
     with pytest.raises(ValidationError, match="postérieure"):
         ReservationCreate(item_id=1, date_debut=date(2026, 9, 1), date_fin=date(2026, 9, 1))
+
+
+# --- PretRead ---------------------------------------------------------------
+
+
+def test_pret_read_porte_le_titre_et_aucune_identite() -> None:
+    reservation = Reservation(
+        id=7,
+        item_id=3,
+        borrower_id=2,
+        date_debut=date(2026, 9, 1),
+        date_fin=date(2026, 9, 5),
+        statut="active",
+        item=Item(id=3, owner_id=1, titre="Vélo de ville"),
+    )
+
+    assert PretRead.model_validate(reservation).model_dump() == {
+        "id": 7,
+        "item_id": 3,
+        "item_titre": "Vélo de ville",
+        "date_debut": date(2026, 9, 1),
+        "date_fin": date(2026, 9, 5),
+        "statut": "active",
+        "a_un_avis": False,
+    }
 
 
 # --- ItemUpdate -------------------------------------------------------------

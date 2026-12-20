@@ -2,11 +2,12 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.api_client import ApiError, api_client
 from app.auth import Token
 from app.pages import render_item_detail
+from app.templating import templates
 
 router = APIRouter()
 
@@ -16,6 +17,14 @@ MESSAGE_NON_ANNULABLE = (
 MESSAGE_NON_CLOTURABLE = (
     "Cette réservation n'est plus active : elle ne peut pas être clôturée."
 )
+
+
+@router.get("/mes-prets", response_class=HTMLResponse)
+def mes_prets_page(request: Request, token: Token) -> HTMLResponse:
+    # Aucun paramètre : l'utilisateur est celui du jeton. Sans jeton ou avec un jeton refusé,
+    # le 401 du backend passe par le gestionnaire global (connexion, puis retour ici).
+    listes = api_client.mes_prets(token)
+    return templates.TemplateResponse(request, "reservations/mes_prets.html", listes)
 
 
 @router.post("/items/{item_id}/reservations")
