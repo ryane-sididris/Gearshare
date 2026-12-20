@@ -36,11 +36,7 @@ Le fichier `.env.example` contient des valeurs d'exemple, dont un `JWT_SECRET` f
 docker compose run --rm backend pytest
 ```
 
-Les tests tournent sur une base à part, `gearshare_test`, jamais sur la base de développement. La suite refuse de démarrer si le nom de la base ne finit pas par `_test`. Si cette base n'existe pas encore :
-
-```
-docker compose exec db psql -U gearshare -d gearshare -c "CREATE DATABASE gearshare_test;"
-```
+Les tests tournent sur une base à part, `gearshare_test`, jamais sur la base de développement. Elle est créée automatiquement au premier démarrage de PostgreSQL par `db/init/01-base-de-test.sql`. La suite refuse de démarrer si le nom de la base ne finit pas par `_test`.
 
 ## Ce qui est dans le dépôt
 
