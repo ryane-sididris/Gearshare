@@ -84,8 +84,10 @@ def meme_jour(
     client_bob: TestClient, item_velo: dict[str, Any], item_tente: dict[str, Any]
 ) -> list[int]:
     """Deux réservations qui commencent le même jour : la plus récente est attendue d'abord."""
-    premiere = reserver(client_bob, item_tente["id"])
-    seconde = reserver(client_bob, item_velo["id"])
+    # Le vélo (annonce créée en premier) est réservé en premier : l'ordre des annonces et celui
+    # des réservations sont tous deux l'inverse de l'ordre attendu, seul le tri peut le donner.
+    premiere = reserver(client_bob, item_velo["id"])
+    seconde = reserver(client_bob, item_tente["id"])
     return [seconde["id"], premiere["id"]]
 
 

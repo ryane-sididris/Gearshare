@@ -247,7 +247,7 @@ deux rôles et une nouvelle page.
 | Comment fournir les deux listes ? | Un accès par liste (emprunts, prêts) | Un seul accès qui renvoie les deux | **B** : une seule route renvoie les emprunts et les prêts, identité tirée du jeton. Le site fait un seul appel. |
 | Comment obtenir le titre de l'annonce ? | L'API le renvoie avec chaque réservation | Le site va chercher chaque annonce | **A** : sinon le site ferait un appel par annonce (N+1). |
 | Que faire d'un long historique, sans pagination ? | Tout renvoyer | Plafonner et l'indiquer sur la page | **A** : sans plafond, l'historique d'un étudiant reste petit. Le risque d'une très longue liste est noté. |
-| Comment repérer « en cours », « à clôturer » et « à noter » ? | Le statut et la mention d'avis sur chaque ligne suffisent | Des sous-groupes dans chaque liste | **A** : le statut suffit. Une réservation future reste « Active » et « à clôturer » n'existe pas dans cette version. |
+| Comment repérer « en cours », « à clôturer » et « à noter » ? | Le statut, et la mention d'avis sur les prêts terminés, suffisent | Des sous-groupes dans chaque liste | **A** : le statut suffit. Une réservation future reste « Active » et « à clôturer » n'existe pas dans cette version. |
 
 ## 8. MVP et itérations suivantes
 

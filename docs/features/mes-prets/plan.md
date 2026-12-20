@@ -35,7 +35,7 @@ Décisions de la section 7 de la fiche :
 - Un seul accès renvoie les deux listes, identité tirée du jeton. Le site fait un seul appel.
 - L'API renvoie le titre de l'annonce avec chaque réservation.
 - Tout est renvoyé, sans plafond ni pagination.
-- Le statut et la mention d'avis figurent sur chaque ligne, sans sous-groupes.
+- Le statut figure sur chaque ligne, sans sous-groupes. La mention d'avis n'apparaît que pour un prêt terminé, comme dans les critères de la fiche.
 
 Décisions techniques prises en écrivant le plan :
 
@@ -44,7 +44,7 @@ Décisions techniques prises en écrivant le plan :
 - **Tri** : `date_debut` décroissante puis `id` décroissant, dans le repository. « La réservation la plus récente » se lit sur l'identifiant (section 6.1 de la fiche).
 - **Titre** : propriété `Reservation.item_titre`, avec chargement `selectinload(Reservation.item)` pour éviter une requête par ligne.
 - **Page du site** : `GET /mes-prets`, sans paramètre.
-- **Libellés** : « Active », « Terminée », « Annulée » ; mention « Avis laissé » ou « Aucun avis » sur chaque ligne.
+- **Libellés** : « Active », « Terminée », « Annulée » ; mention « Avis laissé » ou « Aucun avis » pour un prêt terminé seulement.
 - **Lien de navigation** : affiché quand le cookie de jeton est présent, comme le bouton « Se déconnecter ».
 - **Affichage du site** : vérifié par la recette manuelle (section 6), comme pour la feature « Avis ».
 - **Migration** : aucune. Les index sur `reservations.item_id`, `reservations.borrower_id` et `items.owner_id` existent.
@@ -147,7 +147,7 @@ Décisions techniques prises en écrivant le plan :
   - `api_client.mes_prets(token)` : `GET /reservations/mes-prets`.
   - Route `GET /mes-prets` : un seul appel. Le 401 suit le gestionnaire global, qui renvoie déjà vers `/connexion?suivant=%2Fmes-prets`.
   - Template : titre « Mes prêts », `<section id="emprunts">` (« Mes emprunts ») et `<section id="prets">` (« Prêts de mon matériel »).
-  - Chaque ligne : titre lié à `/items/{item_id}`, dates, statut, mention d'avis. Aucun formulaire ni bouton.
+  - Chaque ligne : titre lié à `/items/{item_id}`, dates, statut. La mention d'avis n'apparaît que pour un prêt terminé, comme dans la fiche. Aucun formulaire ni bouton.
   - Listes vides : « Vous n'avez encore rien emprunté. » et « Votre matériel n'a encore jamais été prêté. »
   - L'ordre reçu de l'API est conservé.
 - **Tests à écrire** : aucun (recette manuelle).
@@ -175,7 +175,7 @@ Décisions techniques prises en écrivant le plan :
 
 ## 4. Traçabilité critères → tests
 
-Les tests de l'étape 3 sont dans `backend/tests/test_mes_prets.py`. L'affichage du site (étapes 4 et 5) se vérifie par la recette manuelle. La fiche « Avis » utilise les mêmes numéros : filtrer par fichier plutôt que par `-k`.
+Les tests de l'étape 3 sont dans `backend/tests/test_mes_prets.py`. L'affichage du site (étapes 4 et 5) se vérifie par la recette manuelle : les critères du site ont été vérifiés par cette recette (section 6), jouée le 20/12 avec trois comptes, tout conforme. La fiche « Avis » utilise les mêmes numéros : filtrer par fichier plutôt que par `-k`.
 
 | Critère | Test | Étape |
 |---|---|---|
