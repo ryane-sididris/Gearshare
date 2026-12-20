@@ -36,3 +36,22 @@ class ReservationRead(BaseModel):
     date_fin: date
     statut: Literal["active", "annulee", "terminee"]
     a_un_avis: bool
+
+
+class PretRead(BaseModel):
+    """Une ligne de « Mes prêts » : ni identité de l'autre personne, ni contenu de l'avis."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_id: int
+    item_titre: str
+    date_debut: date
+    date_fin: date
+    statut: Literal["active", "annulee", "terminee"]
+    a_un_avis: bool
+
+
+class MesPretsRead(BaseModel):
+    emprunts: list[PretRead]
+    prets: list[PretRead]

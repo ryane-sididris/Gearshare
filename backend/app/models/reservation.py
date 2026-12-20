@@ -49,3 +49,7 @@ class Reservation(Base):
     @property
     def a_un_avis(self) -> bool:
         return self.avis is not None
+
+    @property
+    def item_titre(self) -> str:
+        return self.item.titre
