@@ -1,7 +1,7 @@
 # Plan d'implémentation — Mes prêts
 
 **Fiche** : [fiche.md](fiche.md)
-**Statut** : brouillon
+**Statut** : validé
 
 ## 1. Rappel du périmètre
 
