@@ -35,3 +35,4 @@ class ReservationRead(BaseModel):
     date_debut: date
     date_fin: date
     statut: Literal["active", "annulee", "terminee"]
+    a_un_avis: bool

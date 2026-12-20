@@ -45,3 +45,7 @@ class Reservation(Base):
         passive_deletes=True,
         lazy="selectin",
     )
+
+    @property
+    def a_un_avis(self) -> bool:
+        return self.avis is not None
