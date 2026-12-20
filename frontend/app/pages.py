@@ -10,6 +10,7 @@ MESSAGES_OK = {
     "reservation": "Votre réservation est enregistrée.",
     "annulation": "La réservation a été annulée.",
     "cloture": "Le prêt est clôturé.",
+    "avis": "Votre avis est enregistré.",
 }
 
 
@@ -20,6 +21,7 @@ def render_item_detail(
     token: str | None = None,
     erreurs: list[str] | None = None,
     saisie: dict | None = None,
+    saisie_avis: dict | None = None,
     ok: str | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
@@ -45,6 +47,7 @@ def render_item_detail(
             "reservations": reservations,
             "erreurs": erreurs,
             "saisie": saisie,
+            "saisie_avis": saisie_avis,
             "message_ok": MESSAGES_OK.get(ok) if ok else None,
         },
         status_code=status_code,

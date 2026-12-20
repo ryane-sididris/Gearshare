@@ -83,3 +83,35 @@ def cloturer(
             request, item_id, token=token, erreurs=[MESSAGE_NON_CLOTURABLE], status_code=409
         )
     return RedirectResponse(f"/items/{item_id}?ok=cloture", status_code=303)
+
+
+@router.post("/reservations/{reservation_id}/avis")
+def laisser_un_avis(
+    request: Request,
+    reservation_id: int,
+    item_id: Annotated[int, Form()],
+    token: Token,
+    note: Annotated[int | None, Form()] = None,
+    commentaire: Annotated[str, Form()] = "",
+) -> Response:
+    # Un navigateur envoie « \r\n » là où maxlength ne compte qu'un caractère.
+    commentaire = commentaire.replace("\r\n", "\n")
+    try:
+        api_client.creer_avis(token, reservation_id, note, commentaire)
+    except ApiError as exc:
+        # 422 : saisie invalide ; 409 : prêt non terminé ou déjà noté.
+        if exc.status_code not in (409, 422):
+            raise
+        return render_item_detail(
+            request,
+            item_id,
+            token=token,
+            erreurs=exc.messages(),
+            saisie_avis={
+                "reservation_id": reservation_id,
+                "note": note,
+                "commentaire": commentaire,
+            },
+            status_code=exc.status_code,
+        )
+    return RedirectResponse(f"/items/{item_id}?ok=avis", status_code=303)

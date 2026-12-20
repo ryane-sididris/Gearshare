@@ -147,5 +147,16 @@ class ApiClient:
     ) -> dict[str, Any]:
         return self._send("POST", f"/reservations/{reservation_id}/cloture", token=token)
 
+    def creer_avis(
+        self, token: str | None, reservation_id: int, note: int | None, commentaire: str
+    ) -> dict[str, Any]:
+        # Saisie transmise telle quelle : le backend seul la juge.
+        return self._send(
+            "POST",
+            f"/reservations/{reservation_id}/avis",
+            token=token,
+            json={"note": note, "commentaire": commentaire},
+        )
+
 
 api_client = ApiClient(base_url=os.environ["API_BASE_URL"])
