@@ -21,6 +21,13 @@ class AvisCreate(BaseModel):
             raise ValueError("La note doit être un nombre entier de 1 à 5")
         return valeur
 
+    @field_validator("commentaire", mode="before")
+    @classmethod
+    def check_type_commentaire(cls, valeur: Any) -> Any:
+        if valeur is not None and not isinstance(valeur, str):
+            raise ValueError("Le commentaire doit être un texte")
+        return valeur
+
     @field_validator("commentaire")
     @classmethod
     def nettoyer_commentaire(cls, valeur: str | None) -> str | None:

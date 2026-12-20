@@ -93,6 +93,13 @@ def test_ac_02_6_tiers_ne_peut_pas_noter(
     assert avis_en_base(db) == []
 
 
+def test_ac_02_6_tiers_sur_reservation_active_recoit_403_avant_409(
+    client_carol: TestClient, reservation_active: dict[str, Any], db: Session
+) -> None:
+    assert noter(client_carol, reservation_active["id"], note=4).status_code == 403
+    assert avis_en_base(db) == []
+
+
 def test_ac_02_7_reservation_active_non_notable(
     client_bob: TestClient, reservation_active: dict[str, Any], db: Session
 ) -> None:
@@ -192,6 +199,39 @@ def test_ac_02_16_commentaire_de_1001_caracteres_refuse(
 
     assert response.status_code == 422
     assert champs_en_erreur(response) == ["commentaire"]
+    assert avis_en_base(db) == []
+
+
+def test_ac_02_2_commentaire_de_1000_caracteres_entoure_despaces_nettoye(
+    client_bob: TestClient, pret_termine: int, db: Session
+) -> None:
+    commentaire = "a" * 1000
+
+    response = noter(client_bob, pret_termine, note=4, commentaire=f"  \n{commentaire}\t  ")
+
+    assert response.status_code == 201
+    assert response.json()["commentaire"] == commentaire
+    assert avis_en_base(db) == [(4, commentaire)]
+
+
+def test_avis_champ_en_trop_renvoie_422(
+    client_bob: TestClient, pret_termine: int, db: Session
+) -> None:
+    response = noter(client_bob, pret_termine, note=4, borrower_id=1)
+
+    assert response.status_code == 422
+    assert champs_en_erreur(response) == ["borrower_id"]
+    assert avis_en_base(db) == []
+
+
+def test_avis_commentaire_non_textuel_refuse_en_francais(
+    client_bob: TestClient, pret_termine: int, db: Session
+) -> None:
+    response = noter(client_bob, pret_termine, note=4, commentaire=5)
+
+    assert response.status_code == 422
+    assert champs_en_erreur(response) == ["commentaire"]
+    assert "doit être un texte" in response.json()["detail"][0]["msg"]
     assert avis_en_base(db) == []
 
 

@@ -79,6 +79,17 @@ def test_ac_01_5_tiers_ne_peut_pas_cloturer(
     assert statut(client_bob, reservation_active["id"]) == "active"
 
 
+def test_ac_01_5_tiers_sur_reservation_terminee_recoit_403_avant_409(
+    client_alice: TestClient, client_carol: TestClient, reservation_active: dict[str, Any]
+) -> None:
+    assert cloturer(client_alice, reservation_active["id"]).status_code == 200
+
+    response = cloturer(client_carol, reservation_active["id"])
+
+    assert response.status_code == 403
+    assert statut(client_alice, reservation_active["id"]) == "terminee"
+
+
 def test_ac_01_6_reservation_annulee_non_cloturable(
     client_alice: TestClient, reservation_active: dict[str, Any]
 ) -> None:
